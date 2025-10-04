@@ -7,10 +7,16 @@ export async function POST(request: NextRequest) {
   try {
     const { name, email, subject, category, message } = await request.json()
 
+    console.log("[v0] Contact form submission:", { name, email, subject, category })
+    console.log("[v0] Attempting to send contact email...")
+    console.log("[v0] From:", `${name} <contact@flightmentor.app>`)
+    console.log("[v0] To: cdelaurie@flightmentor.app")
+    console.log("[v0] Reply-To:", email)
+
     const { data, error } = await resend.emails.send({
-      from: "FlightMentor <noreply@resend.dev>", // Using Resend's default domain
-      to: ["chasedelaurie@gmail.com"],
-      replyTo: email, // Allow direct replies to the user
+      from: `${name} <contact@flightmentor.app>`,
+      to: ["cdelaurie@flightmentor.app"], // Changed back to FlightMentor email
+      replyTo: email,
       subject: `[FlightMentor] ${category.toUpperCase()}: ${subject}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -41,14 +47,17 @@ export async function POST(request: NextRequest) {
     })
 
     if (error) {
-      console.error("Resend error:", error)
-      return NextResponse.json({ error: "Failed to send email" }, { status: 500 })
+      console.error("[v0] Resend error:", error)
+      console.error("[v0] Resend error details:", JSON.stringify(error, null, 2))
+      return NextResponse.json({ error: "Failed to send email", details: error }, { status: 500 })
     }
 
-    console.log("Email sent successfully:", data)
-    return NextResponse.json({ success: true })
+    console.log("[v0] Contact email sent successfully:", data)
+    console.log("[v0] Full Resend response:", JSON.stringify({ data, error }, null, 2))
+    return NextResponse.json({ success: true, data })
   } catch (error) {
-    console.error("Contact form error:", error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 })
+    console.error("[v0] Contact form error:", error)
+    console.error("[v0] Error details:", JSON.stringify(error, null, 2))
+    return NextResponse.json({ error: "Internal server error", details: String(error) }, { status: 500 })
   }
 }

@@ -1,5 +1,6 @@
 import { groq } from "@ai-sdk/groq"
 import { generateText } from "ai"
+import { createAdminClient } from "@/lib/supabase/server"
 
 export const maxDuration = 30
 
@@ -191,19 +192,127 @@ export async function POST(req: Request) {
       action,
       userResponse,
       question,
+      userId,
     }: {
       level: TrainingLevel
       communicationType: CommunicationType
-      action: "generate-question" | "evaluate-response"
+      action: "generate-question" | "evaluate-response" | "get-usage"
       userResponse?: string
       question?: string
+      userId?: string
     } = await req.json()
 
     if (!level || !communicationType) {
       return Response.json({ error: "Level and communication type are required" }, { status: 400 })
     }
 
+    if (action === "get-usage") {
+      if (!userId) {
+        return Response.json({ error: "User ID required" }, { status: 401 })
+      }
+
+      const adminSupabase = await createAdminClient()
+
+      const { data: profile } = await adminSupabase
+        .from("profiles")
+        .select("subscription_tier")
+        .eq("id", userId)
+        .maybeSingle()
+
+      const subscriptionTier = profile?.subscription_tier || "free"
+
+      const atcLimits = {
+        free: 0,
+        basic: 0,
+        pro: 999999,
+        elite: 999999,
+      }
+
+      const dailyLimit = atcLimits[subscriptionTier as keyof typeof atcLimits] || 0
+
+      const today = new Date().toISOString().split("T")[0]
+      const { data: usage } = await adminSupabase
+        .from("atc_usage")
+        .select("*")
+        .eq("user_id", userId)
+        .eq("usage_date", today)
+        .maybeSingle()
+
+      return Response.json({
+        questionsAsked: usage?.questions_asked || 0,
+        dailyLimit,
+        subscriptionTier,
+      })
+    }
+
     if (action === "generate-question") {
+      if (userId) {
+        const adminSupabase = await createAdminClient()
+
+        await adminSupabase.from("profiles").upsert(
+          {
+            id: userId,
+            subscription_tier: "free",
+          },
+          {
+            onConflict: "id",
+            ignoreDuplicates: true,
+          },
+        )
+
+        const { data: profile } = await adminSupabase
+          .from("profiles")
+          .select("subscription_tier")
+          .eq("id", userId)
+          .maybeSingle()
+
+        const subscriptionTier = profile?.subscription_tier || "free"
+
+        const atcLimits = {
+          free: 0,
+          basic: 0,
+          pro: 999999,
+          elite: 999999,
+        }
+
+        const dailyLimit = atcLimits[subscriptionTier as keyof typeof atcLimits] || 0
+
+        const today = new Date().toISOString().split("T")[0]
+        const { data: usage } = await adminSupabase
+          .from("atc_usage")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("usage_date", today)
+          .maybeSingle()
+
+        const questionsAsked = usage?.questions_asked || 0
+
+        if (questionsAsked >= dailyLimit) {
+          return Response.json(
+            {
+              error: "Daily ATC question limit reached",
+              questionsAsked,
+              dailyLimit,
+              subscriptionTier,
+            },
+            { status: 429 },
+          )
+        }
+
+        if (usage) {
+          await adminSupabase
+            .from("atc_usage")
+            .update({ questions_asked: questionsAsked + 1, updated_at: new Date().toISOString() })
+            .eq("id", usage.id)
+        } else {
+          await adminSupabase.from("atc_usage").insert({
+            user_id: userId,
+            usage_date: today,
+            questions_asked: 1,
+          })
+        }
+      }
+
       const questions = communicationQuestions[communicationType]
       const randomQuestion = questions[Math.floor(Math.random() * questions.length)]
       const complexity = levelComplexity[level]

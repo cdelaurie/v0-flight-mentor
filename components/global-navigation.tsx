@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
@@ -21,14 +21,26 @@ import {
   FileCheck,
   Radio,
   Crown,
+  Star,
+  Users,
 } from "lucide-react"
 
 export function GlobalNavigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const supabase = createClient()
+  const [supabase, setSupabase] = useState<ReturnType<typeof createClient> | null>(null)
   const { toast } = useToast()
 
+  useEffect(() => {
+    try {
+      setSupabase(createClient())
+    } catch (error) {
+      console.error("Failed to initialize Supabase client:", error)
+    }
+  }, [])
+
   const handleSignOut = async () => {
+    if (!supabase) return
+
     await supabase.auth.signOut()
     setIsMenuOpen(false)
     toast({
@@ -43,18 +55,16 @@ export function GlobalNavigation() {
         variant="ghost"
         size="sm"
         onClick={() => setIsMenuOpen(!isMenuOpen)}
-        className="fixed top-4 left-4 z-50 p-2 h-10 w-10 hover:bg-primary/10 bg-background/80 backdrop-blur-sm border border-primary/20"
+        className="fixed top-4 left-4 z-50 p-2 h-10 w-10 hover:bg-primary/10 bg-background/80 backdrop-blur-sm border border-primary/20 transition-all duration-200"
       >
         {isMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
       </Button>
 
       {isMenuOpen && (
         <>
-          {/* Backdrop */}
           <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40" onClick={() => setIsMenuOpen(false)} />
 
-          {/* Menu Card */}
-          <Card className="fixed top-16 left-4 z-50 w-80 glass-effect border-primary/20 animate-fade-in">
+          <Card className="fixed top-4 left-16 z-60 w-80 max-h-[calc(100vh-2rem)] overflow-y-auto glass-effect border-primary/20 animate-fade-in">
             <CardContent className="p-4">
               <div className="grid gap-2">
                 {/* Navigation */}
@@ -71,6 +81,39 @@ export function GlobalNavigation() {
                     <Home className="w-4 h-4" />
                     Home
                   </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      window.location.href = "/dashboard"
+                      setIsMenuOpen(false)
+                    }}
+                    className="justify-start gap-3 h-10 text-sm font-medium w-full mb-2"
+                  >
+                    <User className="w-4 h-4" />
+                    Dashboard
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      window.location.href = "/pricing"
+                      setIsMenuOpen(false)
+                    }}
+                    className="justify-start gap-3 h-10 text-sm font-medium w-full mb-2"
+                  >
+                    <Star className="w-4 h-4" />
+                    Pricing
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      window.location.href = "/community"
+                      setIsMenuOpen(false)
+                    }}
+                    className="justify-start gap-3 h-10 text-sm font-medium w-full mb-2"
+                  >
+                    <Users className="w-4 h-4" />
+                    Community
+                  </Button>
                   <h3 className="text-sm font-semibold text-muted-foreground mb-2 px-2">Training</h3>
                   <Button
                     variant="ghost"
@@ -78,7 +121,7 @@ export function GlobalNavigation() {
                       window.location.href = "/"
                       setIsMenuOpen(false)
                     }}
-                    className="justify-start gap-3 h-12 text-base font-medium w-full"
+                    className="justify-start gap-3 h-12 text-base font-medium w-full mb-2"
                   >
                     <MessageSquare className="w-5 h-5" />
                     AI Flight Mentor
@@ -89,7 +132,7 @@ export function GlobalNavigation() {
                       window.location.href = "/?mode=checkride-practice"
                       setIsMenuOpen(false)
                     }}
-                    className="justify-start gap-3 h-12 text-base font-medium w-full"
+                    className="justify-start gap-3 h-12 text-base font-medium w-full mb-2"
                   >
                     <FileCheck className="w-5 h-5" />
                     Checkride Practice
@@ -101,7 +144,7 @@ export function GlobalNavigation() {
                       window.location.href = "/?mode=atc-communications"
                       setIsMenuOpen(false)
                     }}
-                    className="justify-start gap-3 h-12 text-base font-medium w-full"
+                    className="justify-start gap-3 h-12 text-base font-medium w-full mb-2"
                   >
                     <Radio className="w-5 h-5" />
                     ATC Communications

@@ -26,3 +26,27 @@ export async function createClient() {
     },
   })
 }
+
+/**
+ * Admin client that bypasses RLS policies using the service role key.
+ * Use ONLY for server-side admin operations like creating profiles and tracking usage.
+ * NEVER expose this client to the client-side.
+ */
+export async function createAdminClient() {
+  const cookieStore = await cookies()
+
+  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll()
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options))
+        } catch {
+          // Ignore cookie errors in server components
+        }
+      },
+    },
+  })
+}

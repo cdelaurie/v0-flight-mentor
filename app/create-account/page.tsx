@@ -17,7 +17,6 @@ export default function CreateAccountPage() {
     lastName: "",
     email: "",
     phone: "",
-    username: "",
     password: "",
     confirmPassword: "",
   })
@@ -49,25 +48,35 @@ export default function CreateAccountPage() {
     }
 
     try {
-      // Create auth user with metadata
+      const redirectUrl =
+        process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ||
+        (typeof window !== "undefined"
+          ? `${window.location.origin}/create-account/success`
+          : "https://flightmentor.app/create-account/success")
+
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: formData.email,
         password: formData.password,
         options: {
-          emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/`,
+          emailRedirectTo: redirectUrl,
           data: {
             first_name: formData.firstName,
             last_name: formData.lastName,
             phone: formData.phone,
-            username: formData.username,
+            username: formData.email, // Use email as username
           },
         },
       })
 
       if (authError) throw authError
 
-      // Redirect to success page
-      router.push("/create-account/success")
+      if (authData?.user && !authData.user.confirmed_at) {
+        // Email confirmation required - show success message
+        router.push("/create-account/success")
+      } else {
+        // Auto-confirmed (development mode) - redirect to app
+        router.push("/")
+      }
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred")
     } finally {
@@ -111,7 +120,7 @@ export default function CreateAccountPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">Email/Username</Label>
                 <Input
                   id="email"
                   type="email"
@@ -131,18 +140,6 @@ export default function CreateAccountPage() {
                   required
                   value={formData.phone}
                   onChange={(e) => handleInputChange("phone", e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="username">Username</Label>
-                <Input
-                  id="username"
-                  type="text"
-                  placeholder="pilot_john"
-                  required
-                  value={formData.username}
-                  onChange={(e) => handleInputChange("username", e.target.value)}
                 />
               </div>
 

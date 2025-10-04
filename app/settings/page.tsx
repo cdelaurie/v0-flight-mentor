@@ -6,9 +6,27 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
-import { Settings, Bell, Shield, Palette, Download, Trash2, Moon, Sun, Volume2, VolumeX } from "lucide-react"
+import {
+  Settings,
+  Bell,
+  Shield,
+  Palette,
+  Download,
+  Trash2,
+  Moon,
+  Sun,
+  Volume2,
+  VolumeX,
+  CreditCard,
+  ExternalLink,
+  LogIn,
+  Sliders,
+  MessageSquare,
+} from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { useTheme } from "@/components/theme-provider"
+import { createClient } from "@/lib/supabase/client"
+import { useRouter } from "next/navigation"
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState({
@@ -32,8 +50,13 @@ export default function SettingsPage() {
     },
   })
   const [saving, setSaving] = useState(false)
+  const [subscriptionTier, setSubscriptionTier] = useState<string>("free")
+  const [loadingPortal, setLoadingPortal] = useState(false)
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false)
   const { toast } = useToast()
   const { setTheme } = useTheme()
+  const router = useRouter()
 
   useEffect(() => {
     const savedSettings = localStorage.getItem("flightmentor-settings")
@@ -52,7 +75,78 @@ export default function SettingsPage() {
         console.error("Failed to parse saved settings:", error)
       }
     }
+
+    checkAuthAndLoadSubscription()
   }, [])
+
+  const checkAuthAndLoadSubscription = async () => {
+    try {
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) {
+        setIsAuthenticated(false)
+        setShowAuthPrompt(true)
+        return
+      }
+
+      if (user) {
+        setIsAuthenticated(true)
+
+        // Load subscription tier
+        const { data: profile } = await supabase.from("profiles").select("subscription_tier").eq("id", user.id).single()
+
+        if (profile) {
+          setSubscriptionTier(profile.subscription_tier || "free")
+        }
+      }
+    } catch (error) {
+      console.error("[v0] Error checking authentication:", error)
+      setIsAuthenticated(false)
+      setShowAuthPrompt(true)
+    }
+  }
+
+  const handleManageBilling = async () => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Authentication Required",
+        description: "Please sign in to manage your subscription.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setLoadingPortal(true)
+
+    try {
+      const response = await fetch("/api/create-portal-session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      })
+
+      const { url } = await response.json()
+
+      if (url) {
+        window.location.href = url
+      } else {
+        throw new Error("No portal URL received")
+      }
+    } catch (error) {
+      console.error("[v0] Error creating portal session:", error)
+      toast({
+        title: "Error",
+        description: "Failed to open billing portal. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoadingPortal(false)
+    }
+  }
 
   const updateSetting = (category: string, key: string, value: boolean) => {
     setSettings((prev) => {
@@ -169,6 +263,48 @@ export default function SettingsPage() {
       return () => clearTimeout(timeoutId)
     }
   }, [settings])
+
+  if (showAuthPrompt) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-900 dark:to-slate-800 flex items-center justify-center p-4">
+        <Card className="max-w-md w-full">
+          <CardHeader className="text-center">
+            <div className="flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary to-secondary rounded-2xl shadow-lg mx-auto mb-4">
+              <Settings className="w-8 h-8 text-white" />
+            </div>
+            <CardTitle className="text-2xl">Account Settings</CardTitle>
+            <CardDescription className="text-base">Sign in to customize your FlightMentor experience</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-3 text-sm text-muted-foreground">
+              <div className="flex items-start gap-2">
+                <MessageSquare className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <p>Basic AI Flight Mentor (5 questions per day)</p>
+              </div>
+              <div className="flex items-start gap-2">
+                <Shield className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <p>Community access and progress tracking</p>
+              </div>
+              <div className="flex items-start gap-2">
+                <Sliders className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <p>Customize app preferences and notifications</p>
+              </div>
+            </div>
+            <Separator />
+            <div className="flex gap-2">
+              <Button onClick={() => router.push("/")} className="flex-1 gap-2">
+                <LogIn className="w-4 h-4" />
+                Sign In
+              </Button>
+              <Button onClick={() => router.push("/")} variant="outline" className="flex-1">
+                Go Home
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-900 dark:to-slate-800 p-4">
@@ -391,6 +527,57 @@ export default function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Subscription Management */}
+          {isAuthenticated && subscriptionTier !== "free" && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CreditCard className="w-5 h-5" />
+                  Subscription Management
+                </CardTitle>
+                <CardDescription>Manage your billing and subscription settings</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="space-y-1">
+                    <h3 className="font-medium">Manage Subscription</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Update payment methods, view invoices, or cancel your subscription
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={handleManageBilling}
+                    disabled={loadingPortal}
+                    className="flex items-center gap-2 bg-transparent"
+                  >
+                    {loadingPortal ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+                        Loading...
+                      </>
+                    ) : (
+                      <>
+                        <ExternalLink className="w-4 h-4" />
+                        Manage Billing
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <div className="p-4 bg-muted/50 rounded-lg border">
+                  <p className="text-sm text-muted-foreground">
+                    <strong>Current Plan:</strong>{" "}
+                    {subscriptionTier.charAt(0).toUpperCase() + subscriptionTier.slice(1)}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    You can manage all aspects of your subscription through the Stripe billing portal, including
+                    updating payment methods, viewing billing history, and canceling your subscription.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Data Management */}
           <Card>

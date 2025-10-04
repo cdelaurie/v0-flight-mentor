@@ -1,7 +1,8 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -23,7 +24,16 @@ import {
   Sparkles,
   UserIcon,
   BookOpen,
+  ArrowDown,
+  UserPlus,
 } from "lucide-react"
+
+const withTimeout = <T,>(promise: Promise<T>, timeoutMs = 5000): Promise<T> => {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error("Request timeout")), timeoutMs)),
+  ])
+}
 
 type TrainingLevel = "student-pilot" | "ppl" | "ifr" | "csel" | "cmel" | "atp"
 type NavigationMode = "ai-mentor" | "checkride-practice" | "atc-communications"
@@ -50,8 +60,10 @@ interface CheckrideMessage {
   level: TrainingLevel
   timestamp: Date
   questionType?: "oral" | "scenario"
-  grade?: "SATISFACTORY" | "NEEDS IMPROVEMENT" | "UNSATISFACTORY" | "FOLLOW-UP NEEDED"
+  grade?: "CHECKRIDE_READY" | "REVIEW_NEEDED" | "OUTSTANDING" // Updated grade types
   isFollowUpQuestion?: boolean
+  hint?: string // Renamed from guidance, this is the hint that can be revealed
+  hintRevealed?: boolean // Track if hint has been revealed
 }
 
 interface ATCMessage {
@@ -68,7 +80,7 @@ type CommunicationType = "ground" | "tower" | "approach" | "center" | "flight-se
 interface UserProfile {
   id: string
   email: string
-  subscription_tier: "free" | "premium" | "pro"
+  subscription_tier: "free" | "premium" | "pro" | "elite"
 }
 
 const trainingLevels = {
@@ -106,11 +118,11 @@ function FlightQAInterface() {
   const [isCheckrideLoading, setIsCheckrideLoading] = useState(false)
   const [currentCheckrideQuestion, setCurrentCheckrideQuestion] = useState("")
   const [awaitingAnswer, setAwaitingAnswer] = useState(false)
+  const [conversationHistory, setConversationHistory] = useState<string>("")
   const [atcMessages, setAtcMessages] = useState<ATCMessage[]>([])
   const [atcResponse, setAtcResponse] = useState("")
   const [isAtcLoading, setIsAtcLoading] = useState(false)
   const [selectedCommType, setSelectedCommType] = useState<CommunicationType>("ground")
-  const [pendingFollowUp, setPendingFollowUp] = useState(false)
 
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [showAuthModal, setShowAuthModal] = useState(false)
@@ -124,19 +136,46 @@ function FlightQAInterface() {
   const [isAuthLoading, setIsAuthLoading] = useState(false)
   const [authError, setAuthError] = useState("")
 
+  const [showAnalysisUpgrade, setShowAnalysisUpgrade] = useState<string | null>(null)
+
+  const [hintsUsed, setHintsUsed] = useState(0)
+  const [answersRevealed, setAnswersRevealed] = useState(0)
+  const [dailyLimit, setDailyLimit] = useState(5)
+  const [isRevealingHint, setIsRevealingHint] = useState(false)
+  const [isRevealingAnswer, setIsRevealingAnswer] = useState(false)
+
+  const [showLimitModal, setShowLimitModal] = useState(false)
+  const [limitModalType, setLimitModalType] = useState<"hint" | "answer">("hint")
+
+  const [currentQuestionTopic, setCurrentQuestionTopic] = useState("")
+  const [currentQuestionType, setCurrentQuestionType] = useState<"oral" | "scenario">("oral")
+  const [followUpCount, setFollowUpCount] = useState(0)
+
+  const [trialQuestionsUsed, setTrialQuestionsUsed] = useState(0)
+  const [showTrialLimitModal, setShowTrialLimitModal] = useState(false)
+  const TRIAL_QUESTION_LIMIT = 3
+
   const supabase = createClient()
   const { toast } = useToast()
+  const router = useRouter()
+  const [input, setInput] = useState("")
+
+  const aiMentorScrollRef = useRef<HTMLDivElement>(null)
+  const checkrideScrollRef = useRef<HTMLDivElement>(null)
+  const atcScrollRef = useRef<HTMLDivElement>(null)
+  const [showScrollButton, setShowScrollButton] = useState(false)
 
   useEffect(() => {
     const checkAuth = async () => {
       const {
         data: { session },
       } = await supabase.auth.getSession()
+
       if (session?.user) {
         setProfile({
           id: session.user.id,
           email: session.user.email!,
-          subscription_tier: "free", // Default tier, would be fetched from user profile
+          subscription_tier: "free",
         })
       }
     }
@@ -151,13 +190,81 @@ function FlightQAInterface() {
           email: session.user.email!,
           subscription_tier: "free",
         })
+        setShowAuthModal(false)
+        setEmail("")
+        setPassword("")
+        setAuthError("")
+
+        router.refresh()
+        fetchProfileInBackground(session.user.id)
       } else {
         setProfile(null)
       }
+      setIsAuthLoading(false)
     })
 
     return () => subscription.unsubscribe()
-  }, [supabase.auth])
+  }, [])
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem("trialQuestionsUsed")
+      if (stored) {
+        setTrialQuestionsUsed(Number.parseInt(stored, 10))
+      }
+    }
+  }, [])
+
+  const fetchProfileInBackground = async (userId: string) => {
+    try {
+      const { data: profileData, error } = await supabase
+        .from("profiles")
+        .select("subscription_tier")
+        .eq("id", userId)
+        .maybeSingle()
+
+      if (!error && profileData) {
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                subscription_tier: profileData.subscription_tier || "free",
+              }
+            : null,
+        )
+      }
+    } catch (error) {
+      console.log("[v0] Background profile fetch failed, using default tier")
+    }
+  }
+
+  useEffect(() => {
+    const fetchUsageStats = async () => {
+      if (!profile?.id) return
+
+      try {
+        const response = await fetch("/api/checkride-practice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.JSON.stringify({
+            action: "get-usage",
+            userId: profile.id,
+          }),
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          setHintsUsed(data.hintsUsed)
+          setAnswersRevealed(data.answersRevealed)
+          setDailyLimit(data.dailyLimit)
+        }
+      } catch (error) {
+        console.error("[v0] Error fetching usage stats:", error)
+      }
+    }
+
+    fetchUsageStats()
+  }, [profile?.id])
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search)
@@ -174,78 +281,47 @@ function FlightQAInterface() {
 
     try {
       if (authMode === "signup") {
-        console.log("[v0] Checking for existing email:", email)
-
-        // Check both auth.users and profiles table for existing email
-        const { data: existingProfiles, error: profileError } = await supabase
-          .from("profiles")
-          .select("email")
-          .eq("email", email)
-
-        console.log("[v0] Existing profiles check:", existingProfiles, profileError)
-
-        if (existingProfiles && existingProfiles.length > 0) {
-          console.log("[v0] Email already exists in profiles table")
-          setAuthError("An account with this email already exists. Please use a different email or sign in instead.")
-          setIsAuthLoading(false)
-          return
-        }
-
-        console.log("[v0] Attempting Supabase signup")
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || window.location.origin,
+            emailRedirectTo: "https://flightmentor.app",
             data: {
               first_name: firstName,
               last_name: lastName,
               phone: phone,
-              username: username,
+              username: email, // Use email as username
             },
           },
         })
 
-        console.log("[v0] Supabase signup result:", data, error)
+        if (error) throw error
 
-        if (error) {
-          console.log("[v0] Supabase signup error:", error.message)
-          throw error
-        }
-
-        // Check if user was actually created (Supabase might return success even for existing emails)
-        if (data.user && !data.user.email_confirmed_at && data.user.identities && data.user.identities.length === 0) {
-          console.log("[v0] User already exists but signup returned success")
-          setAuthError("An account with this email already exists. Please sign in instead.")
-          setIsAuthLoading(false)
-          return
-        }
-
-        setAuthError("Check your email for verification link!")
+        setAuthError("✅ Account created! Please check your email to verify your account before signing in.")
+        setIsAuthLoading(false)
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
         })
+
         if (error) throw error
-        setShowAuthModal(false)
-        setEmail("")
-        setPassword("")
-        setFirstName("")
-        setLastName("")
-        setPhone("")
-        setUsername("")
+
+        if (data.user && !data.user.email_confirmed_at) {
+          await supabase.auth.signOut()
+          throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
+        }
+
+        router.refresh()
       }
     } catch (error: any) {
-      console.log("[v0] Auth error caught:", error.message)
-      if (error.message.includes("User already registered") || error.message.includes("already registered")) {
-        setAuthError("An account with this email already exists. Please sign in instead.")
-      } else if (error.message.includes("email") || error.message.includes("already exists")) {
-        setAuthError("This email is already in use. Please use a different email address.")
+      if (error.message.includes("Invalid login credentials")) {
+        setAuthError("Invalid email or password. Please try again.")
+      } else if (error.message.includes("Email not confirmed")) {
+        setAuthError("Please verify your email before signing in. Check your inbox for the verification link.")
       } else {
         setAuthError(error.message)
       }
-    } finally {
       setIsAuthLoading(false)
     }
   }
@@ -261,6 +337,14 @@ function FlightQAInterface() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    if (!profile) {
+      if (trialQuestionsUsed >= TRIAL_QUESTION_LIMIT) {
+        setShowTrialLimitModal(true)
+        return
+      }
+    }
+
     if (!question.trim() || isLoading) return
 
     const newQuestion: QAMessage = {
@@ -275,6 +359,14 @@ function FlightQAInterface() {
     setQuestion("")
     setIsLoading(true)
 
+    if (!profile) {
+      const newCount = trialQuestionsUsed + 1
+      setTrialQuestionsUsed(newCount)
+      if (typeof window !== "undefined") {
+        localStorage.setItem("trialQuestionsUsed", newCount.toString())
+      }
+    }
+
     try {
       const response = await fetch("/api/flight-qa", {
         method: "POST",
@@ -285,9 +377,23 @@ function FlightQAInterface() {
         }),
       })
 
-      if (!response.ok) throw new Error("Failed to get response")
+      const responseText = await response.text()
+      console.log("[v0] Flight-QA response status:", response.status)
+      console.log("[v0] Flight-QA response text:", responseText)
 
-      const data = await response.json()
+      if (!response.ok) {
+        throw new Error(`Failed to get response: ${responseText}`)
+      }
+
+      let data
+      try {
+        data = JSON.parse(responseText)
+      } catch (parseError) {
+        console.error("[v0] Error parsing JSON:", parseError)
+        console.error("[v0] Invalid JSON response:", responseText)
+        throw new Error("Invalid JSON response")
+      }
+
       const answer: QAMessage = {
         id: (Date.now() + 1).toString(),
         type: "answer",
@@ -299,30 +405,56 @@ function FlightQAInterface() {
       setMessages((prev) => [...prev, answer])
     } catch (error) {
       console.error("Error:", error)
+      const errorMessage: QAMessage = {
+        id: (Date.now() + 1).toString(),
+        type: "answer",
+        content: "Sorry, there was an error processing your question. Please try again.",
+        level: selectedLevel,
+        timestamp: new Date(),
+      }
+      setMessages((prev) => [...prev, errorMessage])
     } finally {
       setIsLoading(false)
     }
   }
 
   const generateCheckrideQuestion = async (type: "oral" | "scenario") => {
+    if (!profile) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to use Checkride Practice.",
+        variant: "default",
+      })
+      setShowAuthModal(true)
+      return
+    }
+
     setIsCheckrideLoading(true)
     setAwaitingAnswer(true)
-    setPendingFollowUp(false)
+    setConversationHistory("")
+    setFollowUpCount(0)
+    setCurrentQuestionType(type)
 
     try {
-      const response = await fetch("/api/checkride-practice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          level: selectedLevel,
-          questionType: type,
-          interactionType: "question",
+      const response = await withTimeout(
+        fetch("/api/checkride-practice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            level: selectedLevel,
+            questionType: type,
+            interactionType: "question",
+            userId: profile?.id,
+          }),
         }),
-      })
+        5000,
+      )
 
       if (!response.ok) throw new Error("Failed to generate question")
 
       const data = await response.json()
+      setCurrentQuestionTopic(data.questionTopic || "")
+
       const question: CheckrideMessage = {
         id: Date.now().toString(),
         type: "question",
@@ -362,26 +494,41 @@ function FlightQAInterface() {
     }
 
     setCheckrideMessages((prev) => [...prev, answer])
+
+    const newHistory = conversationHistory + `\nStudent: ${answer.content}`
+    setConversationHistory(newHistory)
+
     setCheckrideInput("")
     setIsCheckrideLoading(true)
 
     try {
-      const response = await fetch("/api/checkride-practice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "evaluate-answer",
-          question: currentCheckrideQuestion,
-          answer: answer.content,
-          level: selectedLevel,
+      const response = await withTimeout(
+        fetch("/api/checkride-practice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "evaluate-answer",
+            question: currentCheckrideQuestion,
+            answer: answer.content,
+            level: selectedLevel,
+            interactionType: "evaluate-answer",
+            conversationHistory: newHistory,
+          }),
         }),
-      })
+        5000,
+      )
 
-      if (!response.ok) throw new Error("Failed to evaluate answer")
+      const responseText = await response.text()
 
-      const data = await response.json()
+      if (!response.ok) {
+        throw new Error(`Failed to evaluate answer: ${responseText}`)
+      }
 
-      if (data.needsFollowUp) {
+      const data = JSON.parse(responseText)
+
+      if (data.needsFollowUp && !data.isComplete) {
+        setFollowUpCount((prev) => prev + 1)
+
         const followUpQuestion: CheckrideMessage = {
           id: (Date.now() + 1).toString(),
           type: "follow-up",
@@ -389,11 +536,42 @@ function FlightQAInterface() {
           level: selectedLevel,
           timestamp: new Date(),
           isFollowUpQuestion: true,
+          hint: data.hint,
+          hintRevealed: false,
         }
+
         setCheckrideMessages((prev) => [...prev, followUpQuestion])
-        setCurrentCheckrideQuestion(data.followUpQuestion)
-        setPendingFollowUp(true)
+        setConversationHistory(newHistory + `\nDPE: ${data.followUpQuestion}`)
       } else {
+        const performanceScore =
+          data.grade === "OUTSTANDING"
+            ? 100
+            : data.grade === "CHECKRIDE_READY"
+              ? 90 - followUpCount * 5
+              : 50 - followUpCount * 5
+
+        if (profile?.id) {
+          await withTimeout(
+            fetch("/api/checkride-practice", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "save-question-history",
+                userId: profile.id,
+                level: selectedLevel,
+                questionText: currentCheckrideQuestion,
+                questionTopic: currentQuestionTopic,
+                questionType: currentQuestionType,
+                performanceScore: Math.max(0, Math.min(100, performanceScore)),
+                followUpsNeeded: followUpCount,
+                gaveUp: false,
+                finalGrade: data.grade,
+              }),
+            }),
+            5000,
+          )
+        }
+
         const evaluation: CheckrideMessage = {
           id: (Date.now() + 1).toString(),
           type: "evaluation",
@@ -404,12 +582,234 @@ function FlightQAInterface() {
         }
         setCheckrideMessages((prev) => [...prev, evaluation])
         setAwaitingAnswer(false)
-        setPendingFollowUp(false)
+        setConversationHistory("")
+        setFollowUpCount(0)
       }
     } catch (error) {
-      console.error("Error evaluating answer:", error)
+      console.error("[v0] Error evaluating answer:", error)
+      const errorMessage: CheckrideMessage = {
+        id: (Date.now() + 1).toString(),
+        type: "error",
+        content: `Sorry, there was an error evaluating your answer: ${error instanceof Error ? error.message : "Unknown error"}. Please try again.`,
+        level: selectedLevel,
+        timestamp: new Date(),
+      }
+      setCheckrideMessages((prev) => [...prev, errorMessage])
+
+      toast({
+        title: "Error",
+        description: "Failed to evaluate your answer. Please try again.",
+        variant: "destructive",
+      })
     } finally {
       setIsCheckrideLoading(false)
+    }
+  }
+
+  const revealHint = async (messageId: string) => {
+    console.log("[v0] Reveal hint clicked for message:", messageId)
+
+    if (!profile?.id) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to reveal hints and track your progress.",
+        variant: "default",
+      })
+      setShowAuthModal(true)
+      return
+    }
+
+    const message = checkrideMessages.find((msg) => msg.id === messageId)
+    console.log("[v0] Found message:", message)
+    console.log("[v0] Message has hint:", !!message?.hint)
+    console.log("[v0] Hint content:", message?.hint)
+    console.log("[v0] Hint already revealed:", message?.hintRevealed)
+
+    if (isRevealingHint) {
+      console.log("[v0] Already revealing hint, skipping")
+      return
+    }
+
+    console.log("[v0] Starting hint reveal process")
+    setIsRevealingHint(true)
+
+    try {
+      console.log("[v0] Making API call to request-hint")
+      const response = await withTimeout(
+        fetch("/api/checkride-practice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "request-hint",
+            userId: profile.id,
+            level: selectedLevel,
+          }),
+        }),
+        5000,
+      )
+
+      const data = await response.json()
+      console.log("[v0] Hint API response:", data)
+      console.log("[v0] Response status:", response.status)
+      console.log("[v0] Response ok:", response.ok)
+
+      if (!response.ok) {
+        console.log("[v0] Response not ok, checking for 429")
+        if (response.status === 429) {
+          setLimitModalType("hint")
+          setShowLimitModal(true)
+        } else {
+          toast({
+            title: "Error",
+            description: data.error || "Failed to reveal hint",
+            variant: "destructive",
+          })
+        }
+        return
+      }
+
+      console.log("[v0] Updating usage stats - hintsUsed:", data.hintsUsed, "dailyLimit:", data.dailyLimit)
+      setHintsUsed(data.hintsUsed)
+      setDailyLimit(data.dailyLimit)
+
+      toast({
+        title: "Hint revealed",
+        description: `${data.dailyLimit - data.hintsUsed} hints remaining today`,
+      })
+
+      console.log("[v0] Marking hint as revealed for message:", messageId)
+      setCheckrideMessages((prev) => {
+        const updated = prev.map((msg) => {
+          if (msg.id === messageId) {
+            console.log("[v0] Found message to update, current hintRevealed:", msg.hintRevealed)
+            return { ...msg, hintRevealed: true }
+          }
+          return msg
+        })
+        console.log("[v0] Updated messages:", updated)
+        return updated
+      })
+
+      console.log("[v0] Hint revealed successfully")
+    } catch (error) {
+      console.error("[v0] Error revealing hint:", error)
+      toast({
+        title: "Error",
+        description: "Failed to reveal hint. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      console.log("[v0] Setting isRevealingHint to false")
+      setIsRevealingHint(false)
+    }
+  }
+
+  const giveUpOnQuestion = async () => {
+    if (!profile?.id) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to reveal answers and track your progress.",
+        variant: "default",
+      })
+      setShowAuthModal(true)
+      return
+    }
+
+    if (isRevealingAnswer || isCheckrideLoading) return
+
+    setIsRevealingAnswer(true)
+    setIsCheckrideLoading(true)
+
+    const giveUpMessage: CheckrideMessage = {
+      id: Date.now().toString(),
+      type: "answer",
+      content: "I don't know. Can you explain the answer?",
+      level: selectedLevel,
+      timestamp: new Date(),
+    }
+
+    setCheckrideMessages((prev) => [...prev, giveUpMessage])
+
+    try {
+      const response = await withTimeout(
+        fetch("/api/checkride-practice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "reveal-answer",
+            question: currentCheckrideQuestion,
+            level: selectedLevel,
+            conversationHistory: conversationHistory,
+            userId: profile.id,
+          }),
+        }),
+        5000,
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        if (response.status === 429) {
+          setLimitModalType("answer")
+          setShowLimitModal(true)
+          setCheckrideMessages((prev) => prev.filter((msg) => msg.id !== giveUpMessage.id))
+          return
+        }
+        throw new Error(data.error || "Failed to get explanation")
+      }
+
+      setAnswersRevealed(data.answersRevealed)
+      setDailyLimit(data.dailyLimit)
+
+      await withTimeout(
+        fetch("/api/checkride-practice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save-question-history",
+            userId: profile.id,
+            level: selectedLevel,
+            questionText: currentCheckrideQuestion,
+            questionTopic: currentQuestionTopic,
+            questionType: currentQuestionType,
+            performanceScore: 0,
+            followUpsNeeded: followUpCount,
+            gaveUp: true,
+            finalGrade: data.grade,
+          }),
+        }),
+        5000,
+      )
+
+      toast({
+        title: "Answer revealed",
+        description: `${data.dailyLimit - data.answersRevealed} answer reveals remaining today`,
+      })
+
+      const explanation: CheckrideMessage = {
+        id: (Date.now() + 1).toString(),
+        type: "evaluation",
+        content: data.feedback,
+        level: selectedLevel,
+        timestamp: new Date(),
+        grade: data.grade,
+      }
+
+      setCheckrideMessages((prev) => [...prev, explanation])
+      setAwaitingAnswer(false)
+      setConversationHistory("")
+      setFollowUpCount(0)
+    } catch (error) {
+      console.error("[v0] Error getting explanation:", error)
+      toast({
+        title: "Error",
+        description: "Failed to get explanation. Please try again.",
+        variant: "destructive",
+      })
+      setCheckrideMessages((prev) => prev.filter((msg) => msg.id !== giveUpMessage.id))
+    } finally {
+      setIsCheckrideLoading(false)
+      setIsRevealingAnswer(false)
     }
   }
 
@@ -429,16 +829,19 @@ function FlightQAInterface() {
     setIsCheckrideLoading(true)
 
     try {
-      const response = await fetch("/api/checkride-practice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "clarify-question",
-          originalQuestion: currentCheckrideQuestion,
-          clarificationRequest: clarificationRequest.content,
-          level: selectedLevel,
+      const response = await withTimeout(
+        fetch("/api/checkride-practice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "clarify-question",
+            originalQuestion: currentCheckrideQuestion,
+            clarificationRequest: clarificationRequest.content,
+            level: selectedLevel,
+          }),
         }),
-      })
+        5000,
+      )
 
       if (!response.ok) throw new Error("Failed to get clarification")
 
@@ -460,18 +863,31 @@ function FlightQAInterface() {
   }
 
   const generateATCQuestion = async () => {
+    if (!profile) {
+      toast({
+        title: "Sign in required",
+        description: "Please sign in to use ATC Communications Practice.",
+        variant: "default",
+      })
+      setShowAuthModal(true)
+      return
+    }
+
     setIsAtcLoading(true)
 
     try {
-      const response = await fetch("/api/atc-communications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "generate-question",
-          level: selectedLevel,
-          communicationType: selectedCommType,
+      const response = await withTimeout(
+        fetch("/api/atc-communications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "generate-question",
+            level: selectedLevel,
+            communicationType: selectedCommType,
+          }),
         }),
-      })
+        5000,
+      )
 
       if (!response.ok) throw new Error("Failed to generate question")
 
@@ -510,17 +926,20 @@ function FlightQAInterface() {
     setIsAtcLoading(true)
 
     try {
-      const apiResponse = await fetch("/api/atc-communications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "evaluate-response",
-          question: atcMessages[atcMessages.length - 1]?.content || "", // Changed from scenario to question
-          userResponse: response.content, // Changed from response to userResponse to match API
-          level: selectedLevel,
-          communicationType: selectedCommType,
+      const apiResponse = await withTimeout(
+        fetch("/api/atc-communications", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "evaluate-response",
+            question: atcMessages[atcMessages.length - 1]?.content || "",
+            userResponse: response.content,
+            level: selectedLevel,
+            communicationType: selectedCommType,
+          }),
         }),
-      })
+        5000,
+      )
 
       if (!apiResponse.ok) throw new Error("Failed to evaluate response")
 
@@ -541,6 +960,49 @@ function FlightQAInterface() {
       setIsAtcLoading(false)
     }
   }
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const element = e.currentTarget
+    const scrollHeight = element.scrollHeight
+    const scrollTop = element.scrollTop
+    const clientHeight = element.clientHeight
+    const distanceFromBottom = scrollHeight - scrollTop - clientHeight
+
+    const isNearBottom = distanceFromBottom < 20
+    setShowScrollButton(!isNearBottom)
+  }
+
+  const scrollToBottom = () => {
+    console.log("[v0] Scroll to bottom clicked")
+
+    const scrollRef =
+      currentMode === "ai-mentor"
+        ? aiMentorScrollRef
+        : currentMode === "checkride-practice"
+          ? checkrideScrollRef
+          : atcScrollRef
+
+    console.log("[v0] Current mode:", currentMode, "Scroll ref exists:", !!scrollRef.current)
+
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: "smooth",
+      })
+      console.log("[v0] Scrolled to:", scrollRef.current.scrollHeight)
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>, submitFunction: () => void) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault()
+      submitFunction()
+    }
+  }
+
+  useEffect(() => {
+    scrollToBottom()
+  }, [messages, checkrideMessages, atcMessages])
 
   const renderAuthModal = () => (
     <div className="fixed inset-0 flex items-center justify-center bg-background/80">
@@ -579,7 +1041,7 @@ function FlightQAInterface() {
           <div className="space-y-2">
             <input
               type="email"
-              placeholder="Email address"
+              placeholder={authMode === "signup" ? "Email/Username" : "Email address"}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -594,14 +1056,6 @@ function FlightQAInterface() {
                 placeholder="Phone Number"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                required
-                className="h-12 text-base"
-              />
-              <input
-                type="text"
-                placeholder="Username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
                 required
                 className="h-12 text-base"
               />
@@ -643,7 +1097,6 @@ function FlightQAInterface() {
                 setFirstName("")
                 setLastName("")
                 setPhone("")
-                setUsername("")
               }}
               className="text-sm text-muted-foreground hover:text-primary transition-colors"
             >
@@ -673,16 +1126,16 @@ function FlightQAInterface() {
     return (
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-2 px-3 py-1 bg-primary/10 rounded-full">
-          {profile.subscription_tier === "premium" ? (
+          {profile.subscription_tier === "elite" ? (
+            <Sparkles className="w-3 h-3 text-yellow-500" />
+          ) : profile.subscription_tier === "premium" ? (
             <Crown className="w-3 h-3 text-primary" />
           ) : profile.subscription_tier === "pro" ? (
             <Sparkles className="w-3 h-3 text-primary" />
           ) : (
             <UserIcon className="w-3 h-3 text-muted-foreground" />
           )}
-          <span className="text-xs font-medium text-foreground">
-            {profile.subscription_tier === "free" ? "Free" : profile.subscription_tier}
-          </span>
+          <span className="text-xs font-medium text-foreground capitalize">{profile.subscription_tier}</span>
         </div>
         <Button onClick={handleSignOut} variant="ghost" size="sm" className="h-8 w-8 p-0">
           <LogOut className="w-3 h-3" />
@@ -692,7 +1145,7 @@ function FlightQAInterface() {
   }
 
   const isFeatureLocked = (feature: "checkride" | "atc") => {
-    return false // Temporarily unlock all features for testing
+    return false
   }
 
   const renderFeatureGate = (feature: "checkride" | "atc") => (
@@ -743,94 +1196,168 @@ function FlightQAInterface() {
         </Badge>
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-4 mb-4 min-h-0">
-        {messages.length === 0 && (
-          <Card className="border-dashed border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-secondary/5 animate-fade-in">
-            <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
-                <FileCheck className="w-8 h-8 text-primary" />
-              </div>
-              <h3 className="text-lg font-semibold text-foreground mb-2">Ready for Takeoff</h3>
-              <p className="text-muted-foreground max-w-md leading-relaxed">
-                Ask me any aviation question based on your current training level. I'll provide detailed,
-                level-appropriate answers to help you excel in your flight training.
-              </p>
-            </CardContent>
-          </Card>
-        )}
-
-        {messages.map((message, index) => (
-          <div key={message.id} className={`animate-slide-in ${message.type === "question" ? "ml-8" : "mr-8"}`}>
-            <Card
-              className={`${message.type === "question" ? "bg-secondary/10 border-secondary/20" : "bg-primary/5 border-primary/20"} glass-effect`}
-            >
-              <CardContent className="p-4">
-                <div className="flex items-start gap-3">
-                  <div
-                    className={`flex items-center justify-center w-8 h-8 rounded-full ${
-                      message.type === "question" ? "bg-secondary" : "bg-primary"
-                    }`}
-                  >
-                    {message.type === "question" ? (
-                      <span className="text-secondary-foreground text-sm font-bold">Q</span>
-                    ) : (
-                      <span className="text-primary-foreground text-sm font-bold">A</span>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-foreground leading-relaxed whitespace-pre-wrap">{message.content}</p>
-                    <p className="text-xs text-muted-foreground mt-2">{message.timestamp.toLocaleTimeString()}</p>
-                  </div>
+      <div className="relative flex-1 min-h-0">
+        <div ref={aiMentorScrollRef} onScroll={handleScroll} className="h-full overflow-y-auto space-y-4 mb-4 pr-2">
+          {messages.length === 0 && (
+            <Card className="border-dashed border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-secondary/5 animate-fade-in">
+              <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
+                  <FileCheck className="w-8 h-8 text-primary" />
                 </div>
+                <h3 className="text-lg font-semibold text-foreground mb-2">Ready for Takeoff</h3>
+                <p className="text-muted-foreground max-w-md leading-relaxed">
+                  Ask me any aviation question based on your current training level. I'll provide detailed,
+                  level-appropriate answers to help you excel in your flight training.
+                </p>
               </CardContent>
             </Card>
-          </div>
-        ))}
+          )}
 
-        {isLoading && (
-          <div className="mr-8 animate-fade-in">
-            <Card className="bg-primary/5 border-primary/20 glass-effect">
-              <CardContent className="p-4">
-                <div className="flex items-start gap-3">
-                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary">
-                    <Loader2 className="w-4 h-4 animate-spin" />
+          {messages.map((message, index) => (
+            <div key={message.id} className={`animate-slide-in ${message.type === "question" ? "ml-8" : "mr-8"}`}>
+              <Card
+                className={`${message.type === "question" ? "bg-secondary/10 border-secondary/20" : "bg-primary/5 border-primary/20"} glass-effect`}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={`flex items-center justify-center w-8 h-8 rounded-full ${
+                        message.type === "question" ? "bg-secondary" : "bg-primary"
+                      }`}
+                    >
+                      {message.type === "question" ? (
+                        <span className="text-secondary-foreground text-sm font-bold">Q</span>
+                      ) : (
+                        <span className="text-primary-foreground text-sm font-bold">A</span>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-foreground leading-relaxed whitespace-pre-wrap">{message.content}</p>
+                      <p className="text-xs text-muted-foreground mt-2">{message.timestamp.toLocaleTimeString()}</p>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <p className="text-muted-foreground">Analyzing your question...</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-      </div>
+                </CardContent>
+              </Card>
+            </div>
+          ))}
 
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="relative">
-          <Textarea
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask your aviation question here..."
-            className="min-h-[60px] pr-12 bg-background/80 border-primary/20 focus:border-primary/40 resize-none"
-            disabled={isLoading}
-          />
-          <Button
-            type="submit"
-            size="sm"
-            disabled={!question.trim() || isLoading}
-            className="absolute bottom-2 right-2 h-8 w-8 p-0"
-          >
-            <Send className="w-3 h-3" />
-          </Button>
+          {isLoading && (
+            <div className="mr-8 animate-fade-in">
+              <Card className="bg-primary/5 border-primary/20 glass-effect">
+                <CardContent className="p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-muted-foreground">Analyzing your question...</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
         </div>
-        <p className="text-xs text-muted-foreground text-center">
-          Ask questions about regulations, procedures, weather, navigation, and more
-        </p>
-      </form>
+
+        {showScrollButton && (
+          <button
+            onClick={scrollToBottom}
+            className="absolute right-4 bottom-24 z-50 w-12 h-12 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 animate-bounce"
+            aria-label="Scroll to bottom"
+          >
+            <ArrowDown className="w-6 h-6" />
+          </button>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="relative">
+            <Textarea
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => handleKeyDown(e, () => handleSubmit(e as any))}
+              placeholder="Ask your aviation question here... (Press Enter to send, Shift+Enter for new line)"
+              className="min-h-[60px] pr-12 bg-background/80 border-primary/20 focus:border-primary/40 resize-none"
+              disabled={isLoading}
+            />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={!question.trim() || isLoading}
+              className="absolute bottom-2 right-2 h-8 w-8 p-0"
+            >
+              <Send className="w-3 h-3" />
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground text-center">
+            Ask questions about regulations, procedures, weather, navigation, and more
+          </p>
+        </form>
+      </div>
     </div>
   )
 
   const renderCheckridePractice = () => {
+    if (!profile) {
+      return (
+        <div className="flex-1 flex items-center justify-center p-8">
+          <Card className="max-w-md text-center glass-effect border-primary/20">
+            <CardHeader>
+              <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
+                <FileCheck className="w-8 h-8 text-primary" />
+              </div>
+              <CardTitle className="text-2xl mb-2">Checkride Practice</CardTitle>
+              <CardDescription className="text-base">
+                Practice with a realistic DPE who asks follow-up questions and evaluates your understanding. Sign up for
+                free to access this feature!
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="bg-primary/10 border border-primary/20 rounded-lg p-4 text-left">
+                <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  Free Account Benefits
+                </h3>
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                    <span>Basic AI Flight Mentor (5 questions per day)</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                    <span>Basic progress tracking</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                    <span>Community access</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="flex gap-3">
+                <Button
+                  onClick={() => (window.location.href = "/")}
+                  variant="outline"
+                  className="flex-1 border-primary/20 hover:bg-primary/5"
+                >
+                  Go Back
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowAuthModal(true)
+                    setAuthMode("signup")
+                  }}
+                  className="flex-1 gap-2 bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  Sign Up for Free
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )
+    }
+
     if (isFeatureLocked("checkride")) {
       return renderFeatureGate("checkride")
     }
@@ -840,18 +1367,31 @@ function FlightQAInterface() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-semibold text-foreground">Checkride Practice</h2>
-            <Select value={selectedLevel} onValueChange={setSelectedLevel}>
-              <SelectTrigger className="w-48 bg-background/80 border-primary/20">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(trainingLevels).map(([key, level]) => (
-                  <SelectItem key={key} value={key}>
-                    {level.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-3">
+              {profile && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground bg-card/50 px-3 py-1.5 rounded-lg border">
+                  <span>
+                    Hints: {hintsUsed}/{dailyLimit === 999999 ? "∞" : dailyLimit}
+                  </span>
+                  <span className="text-border">|</span>
+                  <span>
+                    Answers: {answersRevealed}/{dailyLimit === 999999 ? "∞" : dailyLimit}
+                  </span>
+                </div>
+              )}
+              <Select value={selectedLevel} onValueChange={setSelectedLevel}>
+                <SelectTrigger className="w-48 bg-background/80 border-primary/20">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(trainingLevels).map(([key, level]) => (
+                    <SelectItem key={key} value={key}>
+                      {level.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="flex items-center justify-center gap-3 p-4 bg-card/50 rounded-xl border mb-4 animate-fade-in">
@@ -878,98 +1418,181 @@ function FlightQAInterface() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-4 mb-4 min-h-0">
-          {checkrideMessages.length === 0 && (
-            <Card className="border-dashed border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-secondary/5 animate-fade-in">
-              <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-                <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
-                  <FileCheck className="w-8 h-8 text-primary" />
-                </div>
-                <h3 className="text-lg font-semibold text-foreground mb-2">Checkride Preparation</h3>
-                <p className="text-muted-foreground max-w-md leading-relaxed">
-                  Practice with realistic DPE questions. Choose between oral questions for knowledge testing or
-                  scenario-based questions for practical application.
-                </p>
-              </CardContent>
-            </Card>
-          )}
-
-          {checkrideMessages.map((message) => (
-            <div key={message.id} className="animate-slide-in">
-              <Card
-                className={`glass-effect ${
-                  message.type === "question" || message.type === "follow-up"
-                    ? "bg-blue-50/50 border-blue-200/50"
-                    : message.type === "answer"
-                      ? "bg-green-50/50 border-green-200/50 ml-8"
-                      : message.type === "evaluation"
-                        ? "bg-purple-50/50 border-purple-200/50"
-                        : "bg-orange-50/50 border-orange-200/50"
-                }`}
-              >
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`flex items-center justify-center w-8 h-8 rounded-full ${
-                        message.type === "question" || message.type === "follow-up"
-                          ? "bg-blue-500"
-                          : message.type === "answer"
-                            ? "bg-green-500"
-                            : message.type === "evaluation"
-                              ? "bg-purple-500"
-                              : "bg-orange-500"
-                      }`}
-                    >
-                      <span className="text-white text-sm font-bold">
-                        {message.type === "question" || message.type === "follow-up"
-                          ? "DPE"
-                          : message.type === "answer"
-                            ? "YOU"
-                            : message.type === "evaluation"
-                              ? "✓"
-                              : "?"}
-                      </span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-foreground leading-relaxed whitespace-pre-wrap">{message.content}</p>
-                      {message.grade && (
-                        <Badge
-                          className={`mt-2 ${
-                            message.grade === "SATISFACTORY"
-                              ? "bg-green-100 text-green-800"
-                              : message.grade === "NEEDS IMPROVEMENT"
-                                ? "bg-yellow-100 text-yellow-800"
-                                : message.grade === "UNSATISFACTORY"
-                                  ? "bg-red-100 text-red-800"
-                                  : "bg-blue-100 text-blue-800"
-                          }`}
-                        >
-                          {message.grade}
-                        </Badge>
-                      )}
-                      <p className="text-xs text-muted-foreground mt-2">{message.timestamp.toLocaleTimeString()}</p>
-                    </div>
+        <div className="relative flex-1 min-h-0">
+          <div ref={checkrideScrollRef} onScroll={handleScroll} className="h-full overflow-y-auto space-y-4 mb-4 pr-2">
+            {checkrideMessages.length === 0 && (
+              <Card className="border-dashed border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-secondary/5 animate-fade-in">
+                <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
+                    <FileCheck className="w-8 h-8 text-primary" />
                   </div>
+                  <h3 className="text-lg font-semibold text-foreground mb-2">Realistic Checkride Preparation</h3>
+                  <p className="text-muted-foreground max-w-md leading-relaxed">
+                    Practice with a realistic DPE who asks follow-up questions and digs deeper to ensure you truly
+                    understand. The AI tracks your progress and focuses on areas needing improvement while maintaining
+                    variety.
+                  </p>
                 </CardContent>
               </Card>
-            </div>
-          ))}
+            )}
 
-          {isCheckrideLoading && (
-            <div className="animate-fade-in">
-              <Card className="bg-blue-50/50 border-blue-200/50 glass-effect">
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500">
-                      <Loader2 className="w-4 h-4 animate-spin" />
+            {checkrideMessages.map((message) => (
+              <div key={message.id} className="animate-slide-in">
+                <Card
+                  className={`glass-effect ${
+                    message.type === "question" || message.type === "follow-up"
+                      ? "bg-blue-50/50 border-blue-200/50"
+                      : message.type === "answer"
+                        ? "bg-green-50/50 border-green-200/50 ml-8"
+                        : message.type === "evaluation"
+                          ? message.grade === "OUTSTANDING"
+                            ? "bg-blue-50/50 border-blue-200/50"
+                            : message.grade === "CHECKRIDE_READY"
+                              ? "bg-green-50/50 border-green-200/50"
+                              : "bg-orange-50/50 border-orange-200/50"
+                          : message.type === "clarification-request"
+                            ? "bg-purple-50/50 border-purple-200/50 ml-8"
+                            : message.type === "clarification-response"
+                              ? "bg-purple-50/50 border-purple-200/50"
+                              : "bg-red-50/50 border-red-200/50"
+                  }`}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`flex items-center justify-center w-8 h-8 rounded-full flex-shrink-0 ${
+                          message.type === "question" || message.type === "follow-up"
+                            ? "bg-blue-500"
+                            : message.type === "answer"
+                              ? "bg-green-500"
+                              : message.type === "evaluation"
+                                ? message.grade === "OUTSTANDING"
+                                  ? "bg-blue-600"
+                                  : message.grade === "CHECKRIDE_READY"
+                                    ? "bg-green-600"
+                                    : "bg-orange-500"
+                                : message.type === "clarification-request" || message.type === "clarification-response"
+                                  ? "bg-purple-500"
+                                  : "bg-red-500"
+                        }`}
+                      >
+                        <span className="text-white text-xs font-bold">
+                          {message.type === "question" || message.type === "follow-up"
+                            ? "DPE"
+                            : message.type === "answer"
+                              ? "YOU"
+                              : message.type === "evaluation"
+                                ? "✓"
+                                : "?"}
+                        </span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        {message.isFollowUpQuestion && (
+                          <Badge className="mb-2 bg-blue-100 text-blue-800 text-xs">Follow-up Question</Badge>
+                        )}
+
+                        <p className="text-foreground leading-relaxed whitespace-pre-wrap">{message.content}</p>
+
+                        {message.hint && message.type === "follow-up" && (
+                          <div className="mt-3">
+                            {console.log(
+                              "[v0] Rendering hint section for message:",
+                              message.id,
+                              "hintRevealed:",
+                              message.hintRevealed,
+                              "hint:",
+                              message.hint,
+                            )}
+                            {message.hintRevealed ? (
+                              <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm animate-fade-in">
+                                {console.log("[v0] Rendering revealed hint")}
+                                <div className="flex items-center gap-2 mb-1">
+                                  <Sparkles className="w-4 h-4 text-blue-600" />
+                                  <span className="font-semibold text-blue-900">Hint:</span>
+                                </div>
+                                <p className="text-blue-800 leading-relaxed">{message.hint}</p>
+                              </div>
+                            ) : (
+                              <>
+                                {console.log("[v0] Rendering hint button")}
+                                <Button
+                                  onClick={() => {
+                                    console.log("[v0] Hint button clicked for message:", message.id)
+                                    revealHint(message.id)
+                                  }}
+                                  disabled={isRevealingHint || (profile && hintsUsed >= dailyLimit)}
+                                  size="sm"
+                                  variant="outline"
+                                  className="gap-2 border-blue-300 text-blue-700 hover:bg-blue-50 hover:border-blue-400 transition-all"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  {!profile
+                                    ? "Show Hint (Sign in required)"
+                                    : isRevealingHint
+                                      ? "Revealing hint..."
+                                      : hintsUsed >= dailyLimit
+                                        ? "Daily limit reached"
+                                        : `Show Hint (${dailyLimit - hintsUsed} remaining)`}
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        )}
+
+                        {message.grade && (
+                          <Badge
+                            className={`mt-2 ${
+                              message.grade === "OUTSTANDING"
+                                ? "bg-blue-100 text-blue-800 border-blue-300"
+                                : message.grade === "CHECKRIDE_READY"
+                                  ? "bg-green-100 text-green-800 border-green-300"
+                                  : "bg-orange-100 text-orange-800 border-orange-300"
+                            }`}
+                          >
+                            {message.grade === "OUTSTANDING"
+                              ? "🌟 Outstanding"
+                              : message.grade === "CHECKRIDE_READY"
+                                ? "✓ Checkride Ready"
+                                : "📚 Review Needed"}
+                          </Badge>
+                        )}
+                        <p className="text-xs text-muted-foreground mt-2">{message.timestamp.toLocaleTimeString()}</p>
+                      </div>
                     </div>
-                    <div className="flex-1">
-                      <p className="text-muted-foreground">DPE is reviewing...</p>
+                  </CardContent>
+                </Card>
+              </div>
+            ))}
+
+            {isCheckrideLoading && (
+              <div className="animate-fade-in">
+                <Card className="bg-blue-50/50 border-blue-200/50 glass-effect">
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500">
+                        <Loader2 className="w-4 h-4 animate-spin text-white" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-muted-foreground">DPE is reviewing your answer...</p>
+                      </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </div>
+
+          {showScrollButton && (
+            <button
+              onClick={() => {
+                console.log("[v0] Scroll button clicked")
+                scrollToBottom()
+              }}
+              className="fixed right-8 bottom-32 z-50 w-12 h-12 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110"
+              aria-label="Scroll to bottom"
+            >
+              <ArrowDown className="w-6 h-6" />
+            </button>
           )}
         </div>
 
@@ -979,7 +1602,8 @@ function FlightQAInterface() {
               <Textarea
                 value={checkrideInput}
                 onChange={(e) => setCheckrideInput(e.target.value)}
-                placeholder="Type your answer to the DPE's question, or ask for clarification..."
+                onKeyDown={(e) => handleKeyDown(e, submitCheckrideAnswer)}
+                placeholder="Type your answer to the DPE's question... (Press Enter to send, Shift+Enter for new line)"
                 className="min-h-[80px] pr-12 bg-background/80 border-primary/20 focus:border-primary/40 resize-none"
                 disabled={isCheckrideLoading}
               />
@@ -998,8 +1622,14 @@ function FlightQAInterface() {
                 <input
                   value={clarificationQuestion}
                   onChange={(e) => setClarificationQuestion(e.target.value)}
-                  placeholder="Ask for clarification..."
-                  className="pr-12 bg-background/80 border-primary/20 focus:border-primary/40"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      askForClarification()
+                    }
+                  }}
+                  placeholder="Ask for clarification... (Press Enter to send)"
+                  className="w-full h-10 px-3 pr-20 bg-background/80 border border-primary/20 focus:border-primary/40 rounded-md"
                   disabled={isCheckrideLoading}
                 />
                 <Button
@@ -1012,10 +1642,23 @@ function FlightQAInterface() {
                   Ask
                 </Button>
               </div>
+              <Button
+                onClick={giveUpOnQuestion}
+                size="sm"
+                variant="outline"
+                disabled={isRevealingAnswer || isCheckrideLoading}
+                className="h-10 px-4 text-sm border-orange-300 text-orange-700 hover:bg-orange-50 bg-transparent whitespace-nowrap transition-all"
+              >
+                {!profile
+                  ? "Show Explanation (Sign in)"
+                  : isRevealingAnswer
+                    ? "Loading explanation..."
+                    : "Show Explanation"}
+              </Button>
             </div>
 
             <p className="text-xs text-muted-foreground text-center">
-              Answer as if you're in a real checkride, ask for clarification if needed
+              Answer as if you're in a real checkride. The DPE will ask follow-up questions to test your understanding.
             </p>
           </div>
         )}
@@ -1024,6 +1667,67 @@ function FlightQAInterface() {
   }
 
   const renderATCCommunications = () => {
+    if (!profile) {
+      return (
+        <div className="flex-1 flex items-center justify-center p-8">
+          <Card className="max-w-md text-center glass-effect border-primary/20">
+            <CardHeader>
+              <div className="mx-auto w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-4">
+                <Radio className="w-8 h-8 text-primary" />
+              </div>
+              <CardTitle className="text-2xl mb-2">ATC Communications</CardTitle>
+              <CardDescription className="text-base">
+                Practice proper radio phraseology and communication procedures with realistic ATC scenarios. Sign up for
+                free to access this feature!
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="bg-primary/10 border border-primary/20 rounded-lg p-4 text-left">
+                <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-primary" />
+                  Free Account Benefits
+                </h3>
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                    <span>Basic AI Flight Mentor (5 questions per day)</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                    <span>Basic progress tracking</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                    <span>Community access</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="flex gap-3">
+                <Button
+                  onClick={() => (window.location.href = "/")}
+                  variant="outline"
+                  className="flex-1 border-primary/20 hover:bg-primary/5"
+                >
+                  Go Back
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowAuthModal(true)
+                    setAuthMode("signup")
+                  }}
+                  className="flex-1 gap-2 bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  Sign Up for Free
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )
+    }
+
     if (isFeatureLocked("atc")) {
       return renderFeatureGate("atc")
     }
@@ -1080,72 +1784,84 @@ function FlightQAInterface() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-4 mb-4 min-h-0">
-          {atcMessages.length === 0 && (
-            <Card className="border-dashed border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-secondary/5 animate-fade-in">
-              <CardContent className="p-8 text-center">
-                <Radio className="w-12 h-12 text-primary/40 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-muted-foreground mb-2">Ready for ATC Practice</h3>
-                <p className="text-sm text-muted-foreground/80 max-w-md mx-auto">
-                  Click "Generate ATC Question" to practice proper radio phraseology and communication procedures.
-                </p>
-              </CardContent>
-            </Card>
-          )}
-
-          {atcMessages.map((message) => (
-            <div key={message.id} className="animate-slide-in">
-              <Card
-                className={`glass-effect ${
-                  message.type === "scenario"
-                    ? "bg-blue-50/50 border-blue-200/50"
-                    : message.type === "response"
-                      ? "bg-green-50/50 border-green-200/50 ml-8"
-                      : "bg-purple-50/50 border-purple-200/50"
-                }`}
-              >
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`flex items-center justify-center w-8 h-8 rounded-full ${
-                        message.type === "scenario"
-                          ? "bg-blue-500"
-                          : message.type === "response"
-                            ? "bg-green-500"
-                            : "bg-purple-500"
-                      }`}
-                    >
-                      <span className="text-white text-sm font-bold">
-                        {message.type === "scenario" ? "ATC" : message.type === "response" ? "YOU" : "✓"}
-                      </span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-foreground leading-relaxed whitespace-pre-wrap font-mono text-sm">
-                        {message.content}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-2">{message.timestamp.toLocaleTimeString()}</p>
-                    </div>
-                  </div>
+        <div className="relative flex-1 min-h-0">
+          <div ref={atcScrollRef} onScroll={handleScroll} className="h-full overflow-y-auto space-y-4 mb-4 pr-2">
+            {atcMessages.length === 0 && (
+              <Card className="border-dashed border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-secondary/5 animate-fade-in">
+                <CardContent className="p-8 text-center">
+                  <Radio className="w-12 h-12 text-primary/40 mx-auto mb-4" />
+                  <h3 className="text-lg font-medium text-muted-foreground mb-2">Ready for ATC Practice</h3>
+                  <p className="text-sm text-muted-foreground/80 max-w-md mx-auto">
+                    Click "Generate ATC Question" to practice proper radio phraseology and communication procedures.
+                  </p>
                 </CardContent>
               </Card>
-            </div>
-          ))}
+            )}
 
-          {isAtcLoading && (
-            <div className="animate-fade-in">
-              <Card className="bg-blue-50/50 border-blue-200/50 glass-effect">
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500">
-                      <Loader2 className="w-4 h-4 animate-spin" />
+            {atcMessages.map((message) => (
+              <div key={message.id} className="animate-slide-in">
+                <Card
+                  className={`glass-effect ${
+                    message.type === "scenario"
+                      ? "bg-blue-50/50 border-blue-200/50"
+                      : message.type === "response"
+                        ? "bg-green-50/50 border-green-200/50 ml-8"
+                        : "bg-purple-50/50 border-purple-200/50"
+                  }`}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={`flex items-center justify-center w-8 h-8 rounded-full ${
+                          message.type === "scenario"
+                            ? "bg-blue-500"
+                            : message.type === "response"
+                              ? "bg-green-500"
+                              : "bg-purple-500"
+                        }`}
+                      >
+                        <span className="text-white text-sm font-bold">
+                          {message.type === "scenario" ? "ATC" : message.type === "response" ? "YOU" : "✓"}
+                        </span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-foreground leading-relaxed whitespace-pre-wrap font-mono text-sm">
+                          {message.content}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-2">{message.timestamp.toLocaleTimeString()}</p>
+                      </div>
                     </div>
-                    <div className="flex-1">
-                      <p className="text-muted-foreground">ATC is responding...</p>
+                  </CardContent>
+                </Card>
+              </div>
+            ))}
+
+            {isAtcLoading && (
+              <div className="animate-fade-in">
+                <Card className="bg-blue-50/50 border-blue-200/50 glass-effect">
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-500">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-muted-foreground">ATC is responding...</p>
+                      </div>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </div>
+
+          {showScrollButton && (
+            <button
+              onClick={scrollToBottom}
+              className="absolute right-4 bottom-24 z-50 w-12 h-12 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full shadow-xl flex items-center justify-center transition-all duration-200 hover:scale-110 animate-bounce"
+              aria-label="Scroll to bottom"
+            >
+              <ArrowDown className="w-6 h-6" />
+            </button>
           )}
         </div>
 
@@ -1155,7 +1871,8 @@ function FlightQAInterface() {
               <Textarea
                 value={atcResponse}
                 onChange={(e) => setAtcResponse(e.target.value)}
-                placeholder="Respond to ATC using proper phraseology..."
+                onKeyDown={(e) => handleKeyDown(e, submitATCResponse)}
+                placeholder="Respond to ATC using proper phraseology... (Press Enter to send, Shift+Enter for new line)"
                 className="min-h-[60px] pr-12 bg-background/80 border-primary/20 focus:border-primary/40 resize-none font-mono"
                 disabled={isAtcLoading}
               />
@@ -1190,27 +1907,197 @@ function FlightQAInterface() {
     }
   }
 
+  const renderLimitModal = () => (
+    <div className="fixed inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm z-50">
+      <div className="glass-effect bg-background/95 p-8 rounded-lg shadow-2xl w-full max-w-md border-2 border-primary/20 animate-fade-in">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
+              <Crown className="w-6 h-6 text-white" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground">Daily Limit Reached</h2>
+          </div>
+          <button
+            onClick={() => setShowLimitModal(false)}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="space-y-4 mb-6">
+          <p className="text-foreground leading-relaxed">
+            You've used all <strong>{dailyLimit}</strong> {limitModalType === "hint" ? "hints" : "answer reveals"} for
+            today on the <strong className="capitalize">{profile?.subscription_tier || "free"}</strong> plan.
+          </p>
+
+          <div className="bg-primary/10 border border-primary/20 rounded-lg p-4">
+            <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" />
+              Upgrade for More
+            </h3>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>
+                  <strong>Basic:</strong> 10 hints & explanations/day
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>
+                  <strong>Pro:</strong> 15 hints & explanations/day
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>
+                  <strong>Elite:</strong> Unlimited hints & explanations
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            Your limit will reset tomorrow. Upgrade now to continue practicing without interruption!
+          </p>
+        </div>
+
+        <div className="flex gap-3">
+          <Button
+            onClick={() => setShowLimitModal(false)}
+            variant="outline"
+            className="flex-1 border-primary/20 hover:bg-primary/5"
+          >
+            Maybe Later
+          </Button>
+          <Button
+            onClick={() => {
+              window.location.href = "/pricing"
+            }}
+            className="flex-1 gap-2 bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90"
+          >
+            <Crown className="w-4 h-4" />
+            View Plans
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderTrialLimitModal = () => (
+    <div className="fixed inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm z-50">
+      <div className="glass-effect bg-background/95 p-8 rounded-lg shadow-2xl w-full max-w-md border-2 border-primary/20 animate-fade-in">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
+              <MessageSquare className="w-6 h-6 text-white" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground">Trial Expired - Sign Up for Free</h2>
+          </div>
+          <button
+            onClick={() => setShowTrialLimitModal(false)}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="space-y-4 mb-6">
+          <p className="text-foreground leading-relaxed">
+            You've used all <strong>{TRIAL_QUESTION_LIMIT}</strong> trial questions. Create a free account to continue
+            using FlightMentor and unlock additional features!
+          </p>
+
+          <div className="bg-primary/10 border border-primary/20 rounded-lg p-4">
+            <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" />
+              Free Account Benefits
+            </h3>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>Basic AI Flight Mentor (5 questions per day)</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>Basic progress tracking</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>Community access</span>
+              </li>
+            </ul>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            Sign up now to continue your aviation training journey with FlightMentor!
+          </p>
+        </div>
+
+        <div className="flex gap-3">
+          <Button
+            onClick={() => setShowTrialLimitModal(false)}
+            variant="outline"
+            className="flex-1 border-primary/20 hover:bg-primary/5"
+          >
+            Maybe Later
+          </Button>
+          <Button
+            onClick={() => {
+              router.push("/create-account")
+            }}
+            className="flex-1 gap-2 bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90"
+          >
+            <UserPlus className="w-4 h-4" />
+            Create Account
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+
   return (
     <div className="flex flex-col h-screen max-w-5xl mx-auto p-4 bg-gradient-to-br from-background via-background to-primary/5">
       <div className="flex items-center justify-between mb-6 p-4 bg-card/50 rounded-xl border glass-effect animate-fade-in">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-3 ml-12">
-            <div className="flex items-center justify-center w-10 h-10 bg-gradient-to-br from-primary to-secondary rounded-xl shadow-lg">
-              <Plane className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-foreground">FlightMentor</h1>
-              <p className="text-xs text-muted-foreground">Professional Aviation Training</p>
-            </div>
+          <div className="flex items-center justify-center w-10 h-10 bg-gradient-to-br from-primary to-secondary rounded-xl shadow-lg">
+            <Plane className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-foreground">FlightMentor</h1>
+            <p className="text-xs text-muted-foreground">Professional Aviation Training</p>
           </div>
         </div>
 
-        {renderUserMenu()}
+        <div className="flex items-center gap-3">
+          {!profile && trialQuestionsUsed < TRIAL_QUESTION_LIMIT && (
+            <div className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-secondary/20 to-primary/20 rounded-full border border-primary/30 shadow-sm">
+              <MessageSquare className="w-4 h-4 text-primary" />
+              <span className="text-sm font-semibold text-foreground">
+                {TRIAL_QUESTION_LIMIT - trialQuestionsUsed} Free{" "}
+                {TRIAL_QUESTION_LIMIT - trialQuestionsUsed === 1 ? "Question" : "Questions"} Left
+              </span>
+            </div>
+          )}
+          {!profile && trialQuestionsUsed >= TRIAL_QUESTION_LIMIT && (
+            <button
+              onClick={() => router.push("/create-account")}
+              className="flex items-center gap-2 px-4 py-2 bg-orange-100 rounded-full border border-orange-300 hover:bg-orange-200 transition-colors cursor-pointer"
+            >
+              <MessageSquare className="w-4 h-4 text-orange-600" />
+              <span className="text-sm font-semibold text-orange-800">Trial Expired - Sign Up Free</span>
+            </button>
+          )}
+          {renderUserMenu()}
+        </div>
       </div>
 
       <div className="flex-1 min-h-0">{renderCurrentMode()}</div>
 
       {showAuthModal && renderAuthModal()}
+      {showLimitModal && renderLimitModal()}
+      {showTrialLimitModal && renderTrialLimitModal()}
     </div>
   )
 }

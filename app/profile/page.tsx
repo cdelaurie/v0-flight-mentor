@@ -7,12 +7,27 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { User, Plane, CheckCircle } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { User, Plane, CheckCircle, Crown, Sparkles, CreditCard, ExternalLink, Rocket } from "lucide-react"
+import { useToast } from "@/hooks/use-toast"
+import { createClient } from "@/lib/supabase/client"
+import { Combobox } from "@/components/ui/combobox"
 
 export default function ProfilePage() {
   const [saving, setSaving] = useState(false)
   const [justSaved, setJustSaved] = useState<string | null>(null)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
+  const [subscriptionTier, setSubscriptionTier] = useState<string>("free")
+  const [loading, setLoading] = useState(false)
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [authChecking, setAuthChecking] = useState(true)
+  const { toast } = useToast()
+
+  const [aircraft, setAircraft] = useState<Array<{ id: string; make_model: string; aircraft_type: string }>>([])
+  const [airports, setAirports] = useState<
+    Array<{ id: string; icao_code: string; airport_name: string; city: string; state: string }>
+  >([])
+
   const [formData, setFormData] = useState({
     first_name: "",
     last_name: "",
@@ -23,32 +38,164 @@ export default function ProfilePage() {
     medical_class: "",
     aircraft_type: "",
     home_airport: "",
+    training_level: "",
   })
 
   useEffect(() => {
-    const savedProfile = localStorage.getItem("flightmentor_profile")
-    if (savedProfile) {
-      try {
-        const profileData = JSON.parse(savedProfile)
-        setFormData(profileData)
-      } catch (error) {
-        console.error("Error loading saved profile:", error)
-      }
-    }
+    checkAuthentication()
   }, [])
 
+  const checkAuthentication = async () => {
+    try {
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (user) {
+        setIsAuthenticated(true)
+        await loadProfileFromDatabase()
+        await loadSubscriptionTier()
+        await loadAircraftAndAirports()
+      } else {
+        setIsAuthenticated(false)
+        toast({
+          title: "Authentication required",
+          description: "Please sign in to access your profile.",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      console.error("[v0] Error checking authentication:", error)
+      setIsAuthenticated(false)
+    } finally {
+      setAuthChecking(false)
+    }
+  }
+
+  const loadProfileFromDatabase = async () => {
+    try {
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("first_name, last_name, email, phone, home_airport, training_level")
+          .eq("id", user.id)
+          .single()
+
+        if (profile) {
+          setFormData((prev) => ({
+            ...prev,
+            first_name: profile.first_name || "",
+            last_name: profile.last_name || "",
+            email: profile.email || "",
+            phone: profile.phone || "",
+            home_airport: profile.home_airport || "",
+            training_level: profile.training_level || "",
+          }))
+        }
+      }
+    } catch (error) {
+      console.error("[v0] Error loading profile:", error)
+    }
+  }
+
+  const loadAircraftAndAirports = async () => {
+    try {
+      const supabase = createClient()
+
+      const [aircraftRes, airportsRes] = await Promise.all([
+        supabase.from("aircraft").select("id, make_model, aircraft_type").order("make_model"),
+        supabase.from("airports").select("id, icao_code, airport_name, city, state").order("icao_code"),
+      ])
+
+      if (aircraftRes.data) setAircraft(aircraftRes.data)
+      if (airportsRes.data) setAirports(airportsRes.data)
+    } catch (error) {
+      console.error("[v0] Error loading aircraft/airports:", error)
+    }
+  }
+
+  const loadSubscriptionTier = async () => {
+    try {
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (user) {
+        const { data: profile } = await supabase.from("profiles").select("subscription_tier").eq("id", user.id).single()
+
+        if (profile) {
+          setSubscriptionTier(profile.subscription_tier || "free")
+        }
+      }
+    } catch (error) {
+      console.error("Error loading subscription tier:", error)
+    }
+  }
+
   const saveProfile = async (section = "profile") => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Authentication required",
+        description: "Please sign in to save your profile.",
+        variant: "destructive",
+      })
+      return
+    }
+
     setSaving(true)
 
     try {
-      // Save to localStorage
-      localStorage.setItem("flightmentor_profile", JSON.stringify(formData))
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
 
-      // Show success feedback
+      if (!user) {
+        throw new Error("Not authenticated")
+      }
+
+      const { error: profileError } = await supabase
+        .from("profiles")
+        .update({
+          first_name: formData.first_name,
+          last_name: formData.last_name,
+          full_name: `${formData.first_name} ${formData.last_name}`.trim(),
+          email: formData.email,
+          phone: formData.phone,
+          home_airport: formData.home_airport,
+          training_level: formData.training_level,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id)
+
+      if (profileError) throw profileError
+
+      if (section === "aviation") {
+        const { error: communityError } = await supabase
+          .from("community_profiles")
+          .update({
+            home_airport: formData.home_airport,
+            aircraft_flown: formData.aircraft_type,
+            training_level: formData.training_level,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("user_id", user.id)
+
+        if (communityError && communityError.code !== "PGRST116") {
+          console.error("[v0] Community profile update error:", communityError)
+        }
+      }
+
       setJustSaved(section)
       setSaveMessage("✅ Profile saved successfully!")
 
-      // Clear success message after 3 seconds
       setTimeout(() => {
         setJustSaved(null)
         setSaveMessage(null)
@@ -60,6 +207,128 @@ export default function ProfilePage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleManageBilling = async () => {
+    setLoading(true)
+
+    try {
+      const response = await fetch("/api/create-portal-session", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+      })
+
+      const { url } = await response.json()
+
+      if (url) {
+        window.location.href = url
+      } else {
+        throw new Error("No portal URL received")
+      }
+    } catch (error) {
+      console.error("Error creating portal session:", error)
+      toast({
+        title: "Error",
+        description: "Failed to open billing portal. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getSubscriptionDetails = () => {
+    switch (subscriptionTier) {
+      case "basic":
+        return {
+          name: "Basic",
+          icon: Crown,
+          color: "text-blue-600",
+          bgColor: "bg-blue-50",
+          features: [
+            "Unlimited AI Flight Mentor",
+            "Limited checkride practice",
+            "Progress analytics",
+            "Priority support",
+            "Email support",
+          ],
+        }
+      case "pro":
+        return {
+          name: "Pro",
+          icon: Sparkles,
+          color: "text-primary",
+          bgColor: "bg-primary/10",
+          features: [
+            "Everything in Basic",
+            "Unlimited checkride practice",
+            "ATC communications training",
+            "Priority support",
+            "Performance insights",
+          ],
+        }
+      case "elite":
+        return {
+          name: "Elite",
+          icon: Rocket,
+          color: "text-secondary",
+          bgColor: "bg-secondary/10",
+          features: ["Everything in Pro", "Advanced ATC scenarios", "White-glove support", "Dedicated account manager"],
+        }
+      default:
+        return {
+          name: "Free",
+          icon: Plane,
+          color: "text-muted-foreground",
+          bgColor: "bg-muted/10",
+          features: ["Basic AI Flight Mentor", "5 questions per day", "Community Support"],
+        }
+    }
+  }
+
+  const subscription = getSubscriptionDetails()
+
+  const airportOptions = airports.map((airport) => ({
+    value: airport.icao_code,
+    label: `${airport.icao_code} - ${airport.airport_name} (${airport.city}, ${airport.state})`,
+    searchTerms: `${airport.icao_code} ${airport.airport_name} ${airport.city} ${airport.state}`.toLowerCase(),
+  }))
+
+  const aircraftOptions = aircraft.map((plane) => ({
+    value: plane.make_model,
+    label: `${plane.make_model} (${plane.aircraft_type})`,
+    searchTerms: `${plane.make_model} ${plane.aircraft_type}`.toLowerCase(),
+  }))
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading profile...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 flex items-center justify-center">
+        <Card className="max-w-md">
+          <CardHeader>
+            <CardTitle>Authentication Required</CardTitle>
+            <CardDescription>Please sign in to access your profile.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button onClick={() => (window.location.href = "/")} className="w-full">
+              Go to Home
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   return (
@@ -88,9 +357,10 @@ export default function ProfilePage() {
         )}
 
         <Tabs defaultValue="personal" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="personal">Personal Info</TabsTrigger>
             <TabsTrigger value="aviation">Aviation Details</TabsTrigger>
+            <TabsTrigger value="subscription">Subscription</TabsTrigger>
           </TabsList>
 
           <TabsContent value="personal" className="space-y-6">
@@ -232,24 +502,50 @@ export default function ProfilePage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="aircraft_type">Primary Aircraft Type</Label>
-                    <Input
-                      id="aircraft_type"
-                      value={formData.aircraft_type}
-                      onChange={(e) => setFormData({ ...formData, aircraft_type: e.target.value })}
-                      placeholder="e.g., Cessna 172, Piper Cherokee"
-                    />
+                    <Label htmlFor="training_level">Training Level</Label>
+                    <Select
+                      value={formData.training_level}
+                      onValueChange={(value) => setFormData({ ...formData, training_level: value })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select training level" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="student">Student Pilot</SelectItem>
+                        <SelectItem value="private">Private Pilot</SelectItem>
+                        <SelectItem value="instrument">Instrument Rating</SelectItem>
+                        <SelectItem value="commercial">Commercial Pilot</SelectItem>
+                        <SelectItem value="cfi">Certified Flight Instructor</SelectItem>
+                        <SelectItem value="atp">Airline Transport Pilot</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="home_airport">Home Airport</Label>
-                  <Input
-                    id="home_airport"
-                    value={formData.home_airport}
-                    onChange={(e) => setFormData({ ...formData, home_airport: e.target.value })}
-                    placeholder="e.g., KORD, KLAX"
-                  />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="aircraft_type">Primary Aircraft Type</Label>
+                    <Combobox
+                      options={aircraftOptions}
+                      value={formData.aircraft_type}
+                      onValueChange={(value) => setFormData({ ...formData, aircraft_type: value })}
+                      placeholder="Select aircraft"
+                      searchPlaceholder="Search aircraft (e.g., Cessna, 172)..."
+                      emptyText="No aircraft found."
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="home_airport">Home Airport</Label>
+                    <Combobox
+                      options={airportOptions}
+                      value={formData.home_airport}
+                      onValueChange={(value) => setFormData({ ...formData, home_airport: value })}
+                      placeholder="Select airport"
+                      searchPlaceholder="Search airports (e.g., PHX, Phoenix)..."
+                      emptyText="No airports found."
+                    />
+                  </div>
                 </div>
 
                 <div className="flex justify-end">
@@ -268,6 +564,161 @@ export default function ProfilePage() {
                     )}
                   </Button>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="subscription" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CreditCard className="w-5 h-5" />
+                  Subscription Management
+                </CardTitle>
+                <CardDescription>Manage your FlightMentor subscription and billing</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-4">
+                  <h3 className="text-lg font-semibold">Current Plan</h3>
+                  <div className="flex items-center justify-between p-4 border rounded-lg">
+                    <div className="flex items-center gap-4">
+                      <div className={`flex items-center justify-center w-12 h-12 ${subscription.bgColor} rounded-lg`}>
+                        <subscription.icon className={`w-6 h-6 ${subscription.color}`} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-semibold text-lg">{subscription.name}</h4>
+                          <Badge variant={subscriptionTier === "free" ? "secondary" : "default"}>
+                            {subscription.name}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {subscriptionTier === "free"
+                            ? "Free forever with basic features"
+                            : "Premium features unlocked"}
+                        </p>
+                      </div>
+                    </div>
+                    {subscriptionTier !== "free" && (
+                      <Button
+                        variant="outline"
+                        onClick={handleManageBilling}
+                        disabled={loading}
+                        className="flex items-center gap-2 bg-transparent"
+                      >
+                        {loading ? (
+                          <>
+                            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
+                            Loading...
+                          </>
+                        ) : (
+                          <>
+                            <ExternalLink className="w-4 h-4" />
+                            Manage Billing
+                          </>
+                        )}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <h3 className="text-lg font-semibold">Plan Features</h3>
+                  <div className="grid gap-2">
+                    {subscription.features.map((feature, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <CheckCircle className="w-4 h-4 text-primary" />
+                        <span className="text-sm">{feature}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {subscriptionTier === "free" && (
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-semibold">Upgrade Your Plan</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <Card className="border-blue-200">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <Crown className="w-5 h-5 text-blue-600" />
+                            Basic
+                          </CardTitle>
+                          <CardDescription>Great for new student pilots</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="text-2xl font-bold">
+                            $8.99<span className="text-sm font-normal text-muted-foreground">/month</span>
+                          </div>
+                          <Button
+                            className="w-full bg-blue-600 hover:bg-blue-700"
+                            onClick={() => (window.location.href = "/pricing")}
+                          >
+                            Upgrade to Basic
+                          </Button>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-primary/20">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <Sparkles className="w-5 h-5 text-primary" />
+                            Pro
+                          </CardTitle>
+                          <CardDescription>Ideal for serious student pilots</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="text-2xl font-bold">
+                            $12.99<span className="text-sm font-normal text-muted-foreground">/month</span>
+                          </div>
+                          <Button className="w-full" onClick={() => (window.location.href = "/pricing")}>
+                            Upgrade to Pro
+                          </Button>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-secondary/20">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <Rocket className="w-5 h-5 text-secondary" />
+                            Elite
+                          </CardTitle>
+                          <CardDescription>Complete training solution</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="text-2xl font-bold">
+                            $19.99<span className="text-sm font-normal text-muted-foreground">/month</span>
+                          </div>
+                          <Button
+                            className="w-full bg-secondary hover:bg-secondary/90"
+                            onClick={() => (window.location.href = "/pricing")}
+                          >
+                            Upgrade to Elite
+                          </Button>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </div>
+                )}
+
+                {subscriptionTier !== "free" && (
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-semibold">Billing Management</h3>
+                    <p className="text-sm text-muted-foreground">Use the "Manage Billing" button above to:</p>
+                    <ul className="text-sm text-muted-foreground space-y-1 ml-4">
+                      <li>• Update payment methods</li>
+                      <li>• View billing history</li>
+                      <li>• Download invoices</li>
+                      <li>• Change or cancel subscription</li>
+                    </ul>
+                    <div className="p-4 bg-muted/50 rounded-lg border">
+                      <p className="text-sm text-muted-foreground">
+                        <strong>Note:</strong> When you cancel your subscription through the Stripe billing portal, your
+                        access will continue until the end of your current billing period. You won't be charged again.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

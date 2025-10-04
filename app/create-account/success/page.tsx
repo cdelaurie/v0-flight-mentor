@@ -23,7 +23,7 @@ export default function CreateAccountSuccessPage() {
             </p>
             <div className="space-y-2">
               <Button asChild className="w-full">
-                <Link href="/">Continue to FlightMentor</Link>
+                <Link href="/onboarding">Get Started</Link>
               </Button>
               <Button variant="outline" asChild className="w-full bg-transparent">
                 <Link href="/login">Sign In</Link>

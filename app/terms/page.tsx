@@ -90,7 +90,7 @@ export default function TermsPage() {
           <CardContent>
             <div className="bg-muted/50 p-4 rounded-lg">
               <p className="text-sm font-medium">Legal Department</p>
-              <p className="text-sm text-muted-foreground">legal@flightmentor.com</p>
+              <p className="text-sm text-muted-foreground">cdelaurie@flightmentor.app</p>
               <p className="text-sm text-muted-foreground">FlightMentor, Inc.</p>
             </div>
           </CardContent>

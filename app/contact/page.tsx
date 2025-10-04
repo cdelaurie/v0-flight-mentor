@@ -11,7 +11,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Mail, Phone, Clock, Send, MessageSquare, HelpCircle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
-export default function ContactPage() {
+import type { ReactElement } from "react"
+
+export default function ContactPage(): ReactElement {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -68,22 +70,22 @@ export default function ContactPage() {
       icon: Mail,
       title: "Email Support",
       description: "Get help via email",
-      value: "support@flightmentor.com",
-      action: "mailto:support@flightmentor.com",
+      value: "cdelaurie@flightmentor.app",
+      action: "mailto:cdelaurie@flightmentor.app",
     },
     {
       icon: MessageSquare,
       title: "Live Chat",
       description: "Chat with our team",
-      value: "Available 9 AM - 6 PM EST",
+      value: "Available 9 AM - 6 PM PST",
       action: "#",
     },
     {
       icon: Phone,
       title: "Phone Support",
       description: "Call us directly",
-      value: "+1 (555) 123-4567",
-      action: "tel:+15551234567",
+      value: "+1 (949) 441-9702",
+      action: "tel:+19494419702",
     },
   ]
 
@@ -117,6 +119,9 @@ export default function ContactPage() {
           <h1 className="text-4xl font-bold text-foreground">Contact Us</h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
             Have questions about FlightMentor? We're here to help you succeed in your aviation training.
+          </p>
+          <p className="text-sm text-muted-foreground italic">
+            Response times may vary, please be patient I'm probably flying :)
           </p>
         </div>
 
@@ -216,21 +221,24 @@ export default function ContactPage() {
                 <CardDescription>Choose the best way to reach us</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {contactMethods.map((method, index) => (
-                  <div
-                    key={index}
-                    className="flex items-start gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="flex items-center justify-center w-10 h-10 bg-primary/10 rounded-lg">
-                      <method.icon className="w-5 h-5 text-primary" />
+                {contactMethods.map((method, index) => {
+                  const IconComponent = method.icon
+                  return (
+                    <div
+                      key={index}
+                      className="flex items-start gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors"
+                    >
+                      <div className="flex items-center justify-center w-10 h-10 bg-primary/10 rounded-lg">
+                        <IconComponent className="w-5 h-5 text-primary" />
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-medium text-sm">{method.title}</h3>
+                        <p className="text-xs text-muted-foreground mb-1">{method.description}</p>
+                        <p className="text-sm font-medium">{method.value}</p>
+                      </div>
                     </div>
-                    <div className="flex-1">
-                      <h3 className="font-medium text-sm">{method.title}</h3>
-                      <p className="text-xs text-muted-foreground mb-1">{method.description}</p>
-                      <p className="text-sm font-medium">{method.value}</p>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </CardContent>
             </Card>
 
@@ -243,7 +251,7 @@ export default function ContactPage() {
                   <Clock className="w-4 h-4 text-muted-foreground" />
                   <div>
                     <p className="text-sm font-medium">Monday - Friday</p>
-                    <p className="text-xs text-muted-foreground">9:00 AM - 6:00 PM EST</p>
+                    <p className="text-xs text-muted-foreground">9:00 AM - 6:00 PM PST</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

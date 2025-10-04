@@ -31,16 +31,34 @@ export default function LoginPage() {
     setError(null)
 
     try {
+      console.log("[v0] Attempting login with email:", formData.email)
+
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email: formData.email,
         password: formData.password,
       })
 
-      if (authError) throw authError
+      console.log("[v0] Login response:", { data, error: authError })
 
-      // Redirect to home page after successful login
-      router.push("/")
+      if (authError) {
+        console.log("[v0] Login error:", authError.message)
+        throw authError
+      }
+
+      if (data.user && data.session) {
+        console.log("[v0] Login successful, user:", data.user.email)
+        console.log("[v0] Session established:", !!data.session)
+
+        router.refresh()
+
+        setTimeout(() => {
+          router.push("/")
+        }, 500)
+      } else {
+        throw new Error("No user or session returned from login")
+      }
     } catch (error: unknown) {
+      console.error("[v0] Login failed:", error)
       setError(error instanceof Error ? error.message : "An error occurred")
     } finally {
       setIsLoading(false)
@@ -61,11 +79,13 @@ export default function LoginPage() {
                 <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
+                  name="email"
                   type="email"
                   placeholder="john.doe@example.com"
                   required
                   value={formData.email}
                   onChange={(e) => handleInputChange("email", e.target.value)}
+                  autoComplete="email"
                 />
               </div>
 
@@ -73,11 +93,13 @@ export default function LoginPage() {
                 <Label htmlFor="password">Password</Label>
                 <Input
                   id="password"
+                  name="password"
                   type="password"
                   placeholder="Enter your password"
                   required
                   value={formData.password}
                   onChange={(e) => handleInputChange("password", e.target.value)}
+                  autoComplete="current-password"
                 />
               </div>
 

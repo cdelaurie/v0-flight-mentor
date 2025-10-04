@@ -113,7 +113,7 @@ export default function PrivacyPage() {
               </p>
               <div className="bg-muted/50 p-4 rounded-lg">
                 <p className="text-sm font-medium">Privacy Officer</p>
-                <p className="text-sm text-muted-foreground">privacy@flightmentor.com</p>
+                <p className="text-sm text-muted-foreground">cdelaurie@flightmentor.app</p>
                 <p className="text-sm text-muted-foreground">FlightMentor, Inc.</p>
               </div>
             </div>
