@@ -93,10 +93,6 @@ export async function POST(request: NextRequest) {
     const enhancedConfig = {
       ...baseSessionConfig,
       customer_email: user.email,
-      customer_update: {
-        address: "auto",
-        name: "auto",
-      },
       metadata: {
         ...baseSessionConfig.metadata,
         userId: user.id,
