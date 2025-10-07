@@ -287,6 +287,17 @@ export async function POST(req: Request) {
 
         const questionsAsked = usage?.questions_asked || 0
 
+        if (subscriptionTier === "free" || subscriptionTier === "basic") {
+          return Response.json(
+            {
+              error: "ATC Communications requires Pro or Elite subscription",
+              subscriptionTier,
+              upgradeRequired: true,
+            },
+            { status: 403 },
+          )
+        }
+
         if (questionsAsked >= dailyLimit) {
           return Response.json(
             {
@@ -294,6 +305,7 @@ export async function POST(req: Request) {
               questionsAsked,
               dailyLimit,
               subscriptionTier,
+              upgradeRequired: true,
             },
             { status: 429 },
           )

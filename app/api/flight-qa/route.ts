@@ -139,6 +139,7 @@ export async function POST(req: Request) {
             questionsAsked,
             dailyLimit,
             subscriptionTier,
+            upgradeRequired: true,
           },
           { status: 429 },
         )

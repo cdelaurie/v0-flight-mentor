@@ -350,6 +350,39 @@ export async function POST(req: Request) {
 
     const systemPrompt = checkrideLevelPrompts[level]
 
+    if (action !== "get-usage") {
+      if (!userId || userId === "anonymous") {
+        return Response.json({ error: "Authentication required", requiresAuth: true }, { status: 401 })
+      }
+
+      const adminSupabase = await createAdminClient()
+
+      // Get user's subscription tier
+      const { data: profile, error: profileError } = await adminSupabase
+        .from("profiles")
+        .select("subscription_tier")
+        .eq("id", userId)
+        .maybeSingle()
+
+      if (profileError) {
+        console.error("[API] Error fetching profile:", profileError)
+      }
+
+      const subscriptionTier = profile?.subscription_tier || "free"
+
+      // Block free users from checkride practice entirely
+      if (subscriptionTier === "free") {
+        return Response.json(
+          {
+            error: "Checkride Practice requires a paid subscription",
+            subscriptionRequired: true,
+            currentTier: "free",
+          },
+          { status: 403 },
+        )
+      }
+    }
+
     if (action === "get-question-history") {
       if (!userId) {
         return Response.json({ error: "User ID required" }, { status: 401 })

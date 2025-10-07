@@ -59,6 +59,8 @@ export async function POST(request: NextRequest) {
 
     console.log("[v0] Auth check:", { user: !!user, error: !!authError })
 
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://flightmentor.app"
+
     const baseSessionConfig = {
       payment_method_types: ["card"],
       line_items: [
@@ -68,8 +70,13 @@ export async function POST(request: NextRequest) {
         },
       ],
       mode: "subscription" as const,
-      success_url: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/profile?success=true&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/pricing?canceled=true`,
+      success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/pricing?canceled=true`,
+      payment_method_options: {
+        link: {
+          enabled: false,
+        },
+      },
       metadata: {
         planName,
         billingCycle,

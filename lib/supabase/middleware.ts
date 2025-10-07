@@ -17,6 +17,17 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse
   }
 
+  const cookies = request.cookies.getAll()
+  console.log("[v0] Middleware - Total cookies:", cookies.length)
+  const authCookies = cookies.filter((c) => c.name.includes("supabase") || c.name.includes("auth"))
+  console.log("[v0] Middleware - Auth-related cookies:", authCookies.length)
+  if (authCookies.length > 0) {
+    console.log(
+      "[v0] Middleware - Auth cookie names:",
+      authCookies.map((c) => c.name),
+    )
+  }
+
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() {
@@ -37,9 +48,17 @@ export async function updateSession(request: NextRequest) {
   // issues with users being randomly logged out.
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser()
 
+  if (error) {
+    console.log("[v0] Middleware - Auth error:", error.message)
+  }
+
   console.log("[v0] Middleware - User authenticated:", !!user)
+  if (user) {
+    console.log("[v0] Middleware - User ID:", user.id)
+  }
 
   // The app uses modal authentication, so we don't need to redirect to login pages
 

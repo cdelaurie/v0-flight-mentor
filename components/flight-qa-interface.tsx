@@ -81,6 +81,11 @@ interface UserProfile {
   id: string
   email: string
   subscription_tier: "free" | "premium" | "pro" | "elite"
+  first_name?: string
+  last_name?: string
+  full_name?: string
+  phone?: string
+  username?: string
 }
 
 const trainingLevels = {
@@ -137,6 +142,7 @@ function FlightQAInterface() {
   const [authError, setAuthError] = useState("")
 
   const [showAnalysisUpgrade, setShowAnalysisUpgrade] = useState<string | null>(null)
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false) // New state for upgrade modal
 
   const [hintsUsed, setHintsUsed] = useState(0)
   const [answersRevealed, setAnswersRevealed] = useState(0)
@@ -146,6 +152,8 @@ function FlightQAInterface() {
 
   const [showLimitModal, setShowLimitModal] = useState(false)
   const [limitModalType, setLimitModalType] = useState<"hint" | "answer">("hint")
+  const [showQALimitModal, setShowQALimitModal] = useState(false) // New state for Q&A limit modal
+  const [showATCUpgradeModal, setShowATCUpgradeModal] = useState(false) // New state for ATC upgrade modal
 
   const [currentQuestionTopic, setCurrentQuestionTopic] = useState("")
   const [currentQuestionType, setCurrentQuestionType] = useState<"oral" | "scenario">("oral")
@@ -172,11 +180,32 @@ function FlightQAInterface() {
       } = await supabase.auth.getSession()
 
       if (session?.user) {
-        setProfile({
-          id: session.user.id,
-          email: session.user.email!,
-          subscription_tier: "free",
-        })
+        // Initial profile fetch on load
+        const { data: profileData, error } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", session.user.id)
+          .single()
+
+        if (!error && profileData) {
+          setProfile({
+            id: session.user.id,
+            email: session.user.email!,
+            subscription_tier: profileData.subscription_tier || "free",
+            first_name: profileData.first_name || "",
+            last_name: profileData.last_name || "",
+            full_name: profileData.full_name || "",
+            phone: profileData.phone || "",
+            username: profileData.username || "",
+          })
+        } else {
+          // Fallback if profiles table has no entry yet
+          setProfile({
+            id: session.user.id,
+            email: session.user.email!,
+            subscription_tier: "free",
+          })
+        }
       }
     }
     checkAuth()
@@ -184,26 +213,33 @@ function FlightQAInterface() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user) {
-        setProfile({
-          id: session.user.id,
-          email: session.user.email!,
-          subscription_tier: "free",
-        })
-        setShowAuthModal(false)
-        setEmail("")
-        setPassword("")
-        setAuthError("")
+      console.log("[v0] Auth state changed:", event)
 
-        router.refresh()
-        fetchProfileInBackground(session.user.id)
-      } else {
+      if (event === "SIGNED_IN" && session?.user) {
+        // Fetch profile when user signs in
+        const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
+
+        if (profileData) {
+          setProfile({
+            id: session.user.id,
+            email: session.user.email!,
+            subscription_tier: profileData.subscription_tier || "free",
+            first_name: profileData.first_name || "",
+            last_name: profileData.last_name || "",
+            full_name: profileData.full_name || "",
+            phone: profileData.phone || "",
+            username: profileData.username || "",
+          })
+        }
+      } else if (event === "SIGNED_OUT") {
         setProfile(null)
       }
-      setIsAuthLoading(false)
     })
 
-    return () => subscription.unsubscribe()
+    // Cleanup subscription on unmount
+    return () => {
+      subscription.unsubscribe()
+    }
   }, [])
 
   useEffect(() => {
@@ -219,7 +255,7 @@ function FlightQAInterface() {
     try {
       const { data: profileData, error } = await supabase
         .from("profiles")
-        .select("subscription_tier")
+        .select("subscription_tier, first_name, last_name, full_name, phone, username")
         .eq("id", userId)
         .maybeSingle()
 
@@ -229,6 +265,11 @@ function FlightQAInterface() {
             ? {
                 ...prev,
                 subscription_tier: profileData.subscription_tier || "free",
+                first_name: profileData.first_name || "",
+                last_name: profileData.last_name || "",
+                full_name: profileData.full_name || "",
+                phone: profileData.phone || "",
+                username: profileData.username || "",
               }
             : null,
         )
@@ -246,7 +287,7 @@ function FlightQAInterface() {
         const response = await fetch("/api/checkride-practice", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.JSON.stringify({
+          body: JSON.stringify({
             action: "get-usage",
             userId: profile.id,
           }),
@@ -312,7 +353,24 @@ function FlightQAInterface() {
           throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
         }
 
-        router.refresh()
+        // Close auth modal and reset form
+        setShowAuthModal(false)
+        setIsAuthLoading(false)
+        setEmail("")
+        setPassword("")
+        setFirstName("")
+        setLastName("")
+        setPhone("")
+
+        // Show success message
+        toast({
+          title: "Welcome back!",
+          description: "You've successfully signed in.",
+        })
+
+        setTimeout(() => {
+          router.refresh()
+        }, 100)
       }
     } catch (error: any) {
       if (error.message.includes("Invalid login credentials")) {
@@ -382,6 +440,11 @@ function FlightQAInterface() {
       console.log("[v0] Flight-QA response text:", responseText)
 
       if (!response.ok) {
+        if (response.status === 429) {
+          setShowQALimitModal(true)
+          setIsLoading(false)
+          return
+        }
         throw new Error(`Failed to get response: ${responseText}`)
       }
 
@@ -405,6 +468,10 @@ function FlightQAInterface() {
       setMessages((prev) => [...prev, answer])
     } catch (error) {
       console.error("Error:", error)
+      if (error instanceof Error && error.message.includes("Daily question limit reached")) {
+        setShowQALimitModal(true)
+        return
+      }
       const errorMessage: QAMessage = {
         id: (Date.now() + 1).toString(),
         type: "answer",
@@ -420,12 +487,14 @@ function FlightQAInterface() {
 
   const generateCheckrideQuestion = async (type: "oral" | "scenario") => {
     if (!profile) {
-      toast({
-        title: "Sign in required",
-        description: "Please sign in to use Checkride Practice.",
-        variant: "default",
-      })
-      setShowAuthModal(true)
+      // If not logged in, show upgrade modal instead of auth modal for premium features
+      // toast({
+      //   title: "Sign in required",
+      //   description: "Please sign in to use Checkride Practice.",
+      //   variant: "default",
+      // })
+      // setShowAuthModal(true)
+      setShowUpgradeModal(true) // Show upgrade modal for premium features
       return
     }
 
@@ -449,6 +518,21 @@ function FlightQAInterface() {
         }),
         5000,
       )
+
+      if (response.status === 403) {
+        const data = await response.json()
+        if (data.subscriptionRequired) {
+          toast({
+            title: "Upgrade Required",
+            description: "Checkride Practice is available on Basic, Pro, and Elite plans.",
+            variant: "default",
+          })
+          setShowUpgradeModal(true)
+          setIsCheckrideLoading(false)
+          setAwaitingAnswer(false)
+          return
+        }
+      }
 
       if (!response.ok) throw new Error("Failed to generate question")
 
@@ -864,12 +948,14 @@ function FlightQAInterface() {
 
   const generateATCQuestion = async () => {
     if (!profile) {
-      toast({
-        title: "Sign in required",
-        description: "Please sign in to use ATC Communications Practice.",
-        variant: "default",
-      })
-      setShowAuthModal(true)
+      // If not logged in, show upgrade modal instead of auth modal for premium features
+      // toast({
+      //   title: "Sign in required",
+      //   description: "Please sign in to use ATC Communications Practice.",
+      //   variant: "default",
+      // })
+      // setShowAuthModal(true)
+      setShowATCUpgradeModal(true) // Show upgrade modal for premium features
       return
     }
 
@@ -884,10 +970,23 @@ function FlightQAInterface() {
             action: "generate-question",
             level: selectedLevel,
             communicationType: selectedCommType,
+            userId: profile.id,
           }),
         }),
         5000,
       )
+
+      if (response.status === 429 || response.status === 403) {
+        const data = await response.json()
+        toast({
+          title: "Upgrade Required",
+          description: data.message || "ATC Communications is available on Pro and Elite plans.",
+          variant: "default",
+        })
+        setShowATCUpgradeModal(true)
+        setIsAtcLoading(false)
+        return
+      }
 
       if (!response.ok) throw new Error("Failed to generate question")
 
@@ -904,6 +1003,11 @@ function FlightQAInterface() {
       setAtcMessages([question])
     } catch (error) {
       console.error("Error generating ATC question:", error)
+      toast({
+        title: "Error",
+        description: "Failed to generate ATC question. Please try again.",
+        variant: "destructive",
+      })
     } finally {
       setIsAtcLoading(false)
     }
@@ -1145,6 +1249,8 @@ function FlightQAInterface() {
   }
 
   const isFeatureLocked = (feature: "checkride" | "atc") => {
+    // For now, all features are accessible with a free account, but can be extended
+    // based on subscription tier.
     return false
   }
 
@@ -1164,7 +1270,7 @@ function FlightQAInterface() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button onClick={() => setShowAuthModal(true)} className="w-full gap-2">
+          <Button onClick={() => setShowUpgradeModal(true)} className="w-full gap-2">
             <Crown className="w-4 h-4" />
             Upgrade to Premium
           </Button>
@@ -1358,9 +1464,7 @@ function FlightQAInterface() {
       )
     }
 
-    if (isFeatureLocked("checkride")) {
-      return renderFeatureGate("checkride")
-    }
+    // The upgrade prompt will appear when they try to generate a question
 
     return (
       <div className="flex flex-col flex-1 min-h-0">
@@ -1728,9 +1832,7 @@ function FlightQAInterface() {
       )
     }
 
-    if (isFeatureLocked("atc")) {
-      return renderFeatureGate("atc")
-    }
+    // The upgrade prompt will appear when they try to generate a question
 
     return (
       <div className="flex flex-col flex-1 min-h-0">
@@ -2057,6 +2159,238 @@ function FlightQAInterface() {
     </div>
   )
 
+  // New render function for the upgrade modal
+  const renderUpgradeModal = () => (
+    <div className="fixed inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm z-50">
+      <div className="glass-effect bg-background/95 p-8 rounded-lg shadow-2xl w-full max-w-md border-2 border-primary/20 animate-fade-in">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
+              <Crown className="w-6 h-6 text-white" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground">Upgrade Your Plan</h2>
+          </div>
+          <button
+            onClick={() => setShowUpgradeModal(false)}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="space-y-4 mb-6">
+          <p className="text-foreground leading-relaxed">
+            To access **Checkride Practice**, please upgrade your subscription. Our paid plans offer enhanced features
+            and capabilities to accelerate your learning.
+          </p>
+
+          <div className="bg-primary/10 border border-primary/20 rounded-lg p-4">
+            <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" />
+              Plan Benefits
+            </h3>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>
+                  <strong>Basic:</strong> Priority support, advanced analytics, 50% more questions daily
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>
+                  <strong>Pro:</strong> All Basic features + unlimited questions, exclusive content
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>
+                  <strong>Elite:</strong> All Pro features + personalized coaching, early access to new features
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            Choose the plan that best fits your training needs and take your aviation knowledge to the next level!
+          </p>
+        </div>
+
+        <div className="flex gap-3">
+          <Button
+            onClick={() => setShowUpgradeModal(false)}
+            variant="outline"
+            className="flex-1 border-primary/20 hover:bg-primary/5"
+          >
+            Not Now
+          </Button>
+          <Button
+            onClick={() => {
+              window.location.href = "/pricing" // Assuming a pricing page exists
+            }}
+            className="flex-1 gap-2 bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90"
+          >
+            <Crown className="w-4 h-4" />
+            View Plans & Upgrade
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderQALimitModal = () => (
+    <div className="fixed inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm z-50">
+      <div className="glass-effect bg-background/95 p-8 rounded-lg shadow-2xl w-full max-w-md border-2 border-primary/20 animate-fade-in">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
+              <Crown className="w-6 h-6 text-white" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground">Daily Limit Reached</h2>
+          </div>
+          <button
+            onClick={() => setShowQALimitModal(false)}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="space-y-4 mb-6">
+          <p className="text-foreground leading-relaxed">
+            You've used all <strong>5 questions</strong> for today on the <strong>Free</strong> plan.
+          </p>
+
+          <div className="bg-primary/10 border border-primary/20 rounded-lg p-4">
+            <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" />
+              Upgrade for Unlimited Questions
+            </h3>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>
+                  <strong>Basic:</strong> Unlimited AI Q&A + Checkride Practice
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>
+                  <strong>Pro:</strong> Everything in Basic + ATC Communications
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>
+                  <strong>Elite:</strong> All features + Priority support
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            Your limit will reset tomorrow. Upgrade now to continue learning without interruption!
+          </p>
+        </div>
+
+        <div className="flex gap-3">
+          <Button
+            onClick={() => setShowQALimitModal(false)}
+            variant="outline"
+            className="flex-1 border-primary/20 hover:bg-primary/5"
+          >
+            Maybe Later
+          </Button>
+          <Button
+            onClick={() => {
+              window.location.href = "/pricing"
+            }}
+            className="flex-1 gap-2 bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90"
+          >
+            <Crown className="w-4 h-4" />
+            View Plans
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+
+  const renderATCUpgradeModal = () => (
+    <div className="fixed inset-0 flex items-center justify-center bg-background/80 backdrop-blur-sm z-50">
+      <div className="glass-effect bg-background/95 p-8 rounded-lg shadow-2xl w-full max-w-md border-2 border-primary/20 animate-fade-in">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center">
+              <Crown className="w-6 h-6 text-white" />
+            </div>
+            <h2 className="text-2xl font-bold text-foreground">Upgrade Required</h2>
+          </div>
+          <button
+            onClick={() => setShowATCUpgradeModal(false)}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+
+        <div className="space-y-4 mb-6">
+          <p className="text-foreground leading-relaxed">
+            <strong>ATC Communications Training</strong> is available on Pro and Elite plans. Master real-world radio
+            phraseology with realistic scenarios.
+          </p>
+
+          <div className="bg-primary/10 border border-primary/20 rounded-lg p-4">
+            <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" />
+              What You'll Get
+            </h3>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>Realistic ATC scenarios for all phases of flight</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>Ground, Tower, Approach, Center, and Flight Service practice</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>AI-powered feedback on your radio phraseology</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-primary rounded-full"></span>
+                <span>Build confidence for real-world communications</span>
+              </li>
+            </ul>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            Upgrade to Pro or Elite to access ATC Communications Training and accelerate your aviation journey!
+          </p>
+        </div>
+
+        <div className="flex gap-3">
+          <Button
+            onClick={() => setShowATCUpgradeModal(false)}
+            variant="outline"
+            className="flex-1 border-primary/20 hover:bg-primary/5"
+          >
+            Not Now
+          </Button>
+          <Button
+            onClick={() => {
+              window.location.href = "/pricing"
+            }}
+            className="flex-1 gap-2 bg-gradient-to-r from-primary to-secondary hover:from-primary/90 hover:to-secondary/90"
+          >
+            <Crown className="w-4 h-4" />
+            View Plans
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+
   return (
     <div className="flex flex-col h-screen max-w-5xl mx-auto p-4 bg-gradient-to-br from-background via-background to-primary/5">
       <div className="flex items-center justify-between mb-6 p-4 bg-card/50 rounded-xl border glass-effect animate-fade-in">
@@ -2092,12 +2426,12 @@ function FlightQAInterface() {
           {renderUserMenu()}
         </div>
       </div>
-
       <div className="flex-1 min-h-0">{renderCurrentMode()}</div>
-
       {showAuthModal && renderAuthModal()}
       {showLimitModal && renderLimitModal()}
-      {showTrialLimitModal && renderTrialLimitModal()}
+      {showUpgradeModal && renderUpgradeModal()} {/* Render the upgrade modal */}
+      {showQALimitModal && renderQALimitModal()}
+      {showATCUpgradeModal && renderATCUpgradeModal()}
     </div>
   )
 }
