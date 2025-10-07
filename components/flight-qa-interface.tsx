@@ -331,7 +331,7 @@ function FlightQAInterface() {
               first_name: firstName,
               last_name: lastName,
               phone: phone,
-              username: email, // Use email as username
+              username: email,
             },
           },
         })
@@ -353,24 +353,17 @@ function FlightQAInterface() {
           throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
         }
 
-        // Close auth modal and reset form
+        // Close modal and reset form immediately
         setShowAuthModal(false)
-        setIsAuthLoading(false)
         setEmail("")
         setPassword("")
         setFirstName("")
         setLastName("")
         setPhone("")
+        setIsAuthLoading(false)
 
-        // Show success message
-        toast({
-          title: "Welcome back!",
-          description: "You've successfully signed in.",
-        })
-
-        setTimeout(() => {
-          router.refresh()
-        }, 100)
+        // Refresh to pick up the new session
+        router.refresh()
       }
     } catch (error: any) {
       if (error.message.includes("Invalid login credentials")) {
