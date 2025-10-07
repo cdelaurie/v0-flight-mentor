@@ -72,6 +72,9 @@ export async function POST(request: NextRequest) {
       mode: "subscription" as const,
       success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${baseUrl}/pricing?canceled=true`,
+      automatic_tax: {
+        enabled: true,
+      },
       payment_method_options: {
         link: {
           enabled: false,
@@ -96,7 +99,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ url: session.url })
     }
 
-    console.log("[v0] Creating authenticated user checkout")
+    console.log("[v0] Creating authenticated user checkout for user:", user.id)
     const enhancedConfig = {
       ...baseSessionConfig,
       customer_email: user.email,
@@ -114,7 +117,7 @@ export async function POST(request: NextRequest) {
     }
 
     const session = await stripe.checkout.sessions.create(enhancedConfig)
-    console.log("[v0] Authenticated checkout session created:", !!session.url)
+    console.log("[v0] Authenticated checkout session created:", session.id)
     return NextResponse.json({ url: session.url })
   } catch (error: any) {
     console.error("[v0] Error creating checkout session:", error)
