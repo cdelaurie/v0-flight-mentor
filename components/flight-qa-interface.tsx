@@ -180,6 +180,9 @@ function FlightQAInterface() {
       } = await supabase.auth.getSession()
 
       if (session?.user) {
+        // CLOSE AUTH MODAL IF USER IS ALREADY SIGNED IN
+        setShowAuthModal(false)
+
         // Fetch profile when component mounts
         const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
 
@@ -210,6 +213,10 @@ function FlightQAInterface() {
 
       if (event === "SIGNED_IN" && session?.user) {
         console.log("[v0] Starting profile fetch for user:", session.user.id)
+        // CLOSE AUTH MODAL IMMEDIATELY WHEN SIGNED IN
+        setShowAuthModal(false)
+        setIsAuthLoading(false)
+
         // Fetch profile when user signs in with retry logic
         let retries = 3
         let profileData = null
@@ -420,12 +427,27 @@ function FlightQAInterface() {
   }
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut()
-    setProfile(null)
-    toast({
-      title: "Signed out successfully",
-      description: "You have been logged out of your account.",
-    })
+    console.log("[v0] Sign out initiated")
+    try {
+      await supabase.auth.signOut()
+      setProfile(null)
+      console.log("[v0] Sign out successful, reloading page")
+      toast({
+        title: "Signed out successfully",
+        description: "You have been logged out of your account.",
+      })
+      // Reload the page to clear all state and ensure clean sign-in
+      setTimeout(() => {
+        window.location.href = "/"
+      }, 500)
+    } catch (error) {
+      console.error("[v0] Sign out error:", error)
+      toast({
+        title: "Sign out failed",
+        description: "There was an error signing out. Please try again.",
+        variant: "destructive",
+      })
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {

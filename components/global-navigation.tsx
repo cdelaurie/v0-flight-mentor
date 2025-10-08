@@ -41,12 +41,27 @@ export function GlobalNavigation() {
   const handleSignOut = async () => {
     if (!supabase) return
 
-    await supabase.auth.signOut()
-    setIsMenuOpen(false)
-    toast({
-      title: "Signed out successfully",
-      description: "You have been logged out of your account.",
-    })
+    console.log("[v0] Sign out initiated from navigation")
+    try {
+      await supabase.auth.signOut()
+      setIsMenuOpen(false)
+      console.log("[v0] Sign out successful, reloading page")
+      toast({
+        title: "Signed out successfully",
+        description: "You have been logged out of your account.",
+      })
+      // Reload the page to clear all state and ensure clean sign-in
+      setTimeout(() => {
+        window.location.href = "/"
+      }, 500)
+    } catch (error) {
+      console.error("[v0] Sign out error:", error)
+      toast({
+        title: "Sign out failed",
+        description: "There was an error signing out. Please try again.",
+        variant: "destructive",
+      })
+    }
   }
 
   return (
