@@ -82,11 +82,6 @@ export async function POST(request: NextRequest) {
       automatic_tax: {
         enabled: true,
       },
-      payment_method_options: {
-        link: {
-          enabled: false,
-        },
-      },
       metadata: {
         planName,
         billingCycle,
