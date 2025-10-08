@@ -59,7 +59,14 @@ export async function POST(request: NextRequest) {
 
     console.log("[v0] Auth check:", { user: !!user, error: !!authError })
 
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://flightmentor.app"
+    let baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://flightmentor.app"
+
+    // Add https:// if missing
+    if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
+      baseUrl = `https://${baseUrl}`
+    }
+
+    console.log("[v0] Using base URL:", baseUrl)
 
     const baseSessionConfig = {
       payment_method_types: ["card"],
