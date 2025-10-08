@@ -198,13 +198,11 @@ function FlightQAInterface() {
             phone: profileData.phone || "",
             username: profileData.username || "",
           })
-        } else {
-          // Fallback if profiles table has no entry yet
-          setProfile({
-            id: session.user.id,
-            email: session.user.email!,
-            subscription_tier: "free",
-          })
+        } else if (error) {
+          console.error("[v0] Profile fetch error:", error)
+          console.log("[v0] Signing out due to missing profile")
+          await supabase.auth.signOut()
+          setProfile(null)
         }
       }
     }
@@ -234,37 +232,12 @@ function FlightQAInterface() {
             phone: profileData.phone || "",
             username: profileData.username || "",
           })
-        } else if (profileError?.code === "PGRST116") {
-          // Profile doesn't exist, create it
-          console.log("[v0] Profile not found, creating one")
-          const { data: newProfile, error: createError } = await supabase
-            .from("profiles")
-            .insert({
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: "free",
-              first_name: session.user.user_metadata?.first_name || "",
-              last_name: session.user.user_metadata?.last_name || "",
-              full_name: session.user.user_metadata?.full_name || "",
-              phone: session.user.user_metadata?.phone || "",
-            })
-            .select()
-            .single()
-
-          if (newProfile) {
-            setProfile({
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: "free",
-              first_name: newProfile.first_name || "",
-              last_name: newProfile.last_name || "",
-              full_name: newProfile.full_name || "",
-              phone: newProfile.phone || "",
-              username: "",
-            })
-          } else {
-            console.error("[v0] Failed to create profile:", createError)
-          }
+        } else {
+          console.error("[v0] Profile not found after sign-in:", profileError)
+          console.log("[v0] Signing out due to missing profile")
+          await supabase.auth.signOut()
+          setProfile(null)
+          setAuthError("Account setup incomplete. Please contact support.")
         }
       } else if (event === "SIGNED_OUT") {
         setProfile(null)
@@ -321,26 +294,27 @@ function FlightQAInterface() {
 
     try {
       if (authMode === "signup") {
-        console.log("[v0] Attempting signup for:", email)
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              first_name: firstName,
-              last_name: lastName,
-              full_name: `${firstName} ${lastName}`,
-              phone: phone,
-            },
-            emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || window.location.origin,
-          },
+        console.log("[v0] Attempting signup via API for:", email)
+        const response = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            password,
+            firstName,
+            lastName,
+            phone,
+          }),
         })
 
-        console.log("[v0] Signup response:", { error: error?.message, userId: data.user?.id })
+        const result = await response.json()
+        console.log("[v0] Signup API response:", result)
 
-        if (error) throw error
+        if (!response.ok) {
+          throw new Error(result.error || "Failed to create account")
+        }
 
-        setAuthError("✅ Account created! Please check your email to verify your account before signing in.")
+        setAuthError("✅ " + result.message)
         setIsAuthLoading(false)
         console.log("[v0] Signup successful, loading set to false")
       } else {
