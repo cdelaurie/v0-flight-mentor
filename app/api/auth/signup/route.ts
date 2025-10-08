@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       email,
       password,
-      email_confirm: false, // Require email confirmation
+      email_confirm: true, // Auto-confirm email to create immediate session
       user_metadata: {
         first_name: firstName,
         last_name: lastName,
