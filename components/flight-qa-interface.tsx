@@ -340,8 +340,16 @@ function FlightQAInterface() {
         }
 
         setAuthError("✅ " + result.message)
-        setIsAuthLoading(false)
-        console.log("[v0] Signup successful, loading set to false")
+        setTimeout(() => {
+          setShowAuthModal(false)
+          setIsAuthLoading(false)
+          setEmail("")
+          setPassword("")
+          setFirstName("")
+          setLastName("")
+          setPhone("")
+        }, 2000)
+        console.log("[v0] Signup successful, will close modal in 2s")
       } else {
         console.log("[v0] Attempting sign in for:", email)
         const { data, error } = await supabase.auth.signInWithPassword({
@@ -359,18 +367,18 @@ function FlightQAInterface() {
           throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
         }
 
-        console.log("[v0] Sign in successful, closing modal")
+        console.log("[v0] Sign in successful, closing modal immediately")
 
-        // Reset form and close modal
         setEmail("")
         setPassword("")
         setFirstName("")
         setLastName("")
         setPhone("")
-        setShowAuthModal(false)
+        setAuthError("")
         setIsAuthLoading(false)
+        setShowAuthModal(false)
 
-        console.log("[v0] Modal closed, loading set to false")
+        console.log("[v0] Modal closed, loading cleared")
       }
     } catch (error: any) {
       console.log("[v0] Auth error:", error.message)
