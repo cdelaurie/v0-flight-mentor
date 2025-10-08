@@ -353,17 +353,20 @@ function FlightQAInterface() {
           throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
         }
 
-        // Close modal and reset form immediately
-        setShowAuthModal(false)
+        // Wait a moment for session to be established in cookies
+        await new Promise((resolve) => setTimeout(resolve, 500))
+
+        // Reset form and close modal
         setEmail("")
         setPassword("")
         setFirstName("")
         setLastName("")
         setPhone("")
+        setShowAuthModal(false)
         setIsAuthLoading(false)
 
-        // Refresh to pick up the new session
-        router.refresh()
+        // The onAuthStateChange listener will handle fetching the profile
+        // No need to call router.refresh() which causes remounting issues
       }
     } catch (error: any) {
       if (error.message.includes("Invalid login credentials")) {
