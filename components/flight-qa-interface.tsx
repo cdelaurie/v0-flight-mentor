@@ -352,53 +352,58 @@ function FlightQAInterface() {
         console.log("[v0] Signup successful, will close modal in 2s")
       } else {
         console.log("[v0] Attempting sign in for:", email)
-        console.log("[v0] About to call signInWithPassword...")
 
-        const { data, error } = await supabase.auth.signInWithPassword({
+        // Create a timeout promise that resolves after 3 seconds
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Sign in timeout")), 3000))
+
+        // Race between sign in and timeout
+        const signInPromise = supabase.auth.signInWithPassword({
           email,
           password,
         })
 
-        console.log("[v0] signInWithPassword completed")
-        console.log("[v0] Sign in response:", {
-          hasError: !!error,
-          errorMessage: error?.message,
-          userId: data.user?.id,
-          emailConfirmed: data.user?.email_confirmed_at,
-        })
+        try {
+          const { data, error } = (await Promise.race([signInPromise, timeoutPromise])) as any
 
-        if (error) {
-          console.log("[v0] Sign in error detected, throwing...")
-          throw error
+          if (error) {
+            throw error
+          }
+
+          if (data.user && !data.user.email_confirmed_at) {
+            await supabase.auth.signOut()
+            throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
+          }
+        } catch (timeoutError: any) {
+          // If timeout, check if auth state changed (sign in was actually successful)
+          if (timeoutError.message === "Sign in timeout") {
+            console.log("[v0] Sign in timed out, but checking auth state...")
+            // Wait a bit for auth state to update
+            await new Promise((resolve) => setTimeout(resolve, 500))
+
+            const {
+              data: { session },
+            } = await supabase.auth.getSession()
+            if (session) {
+              console.log("[v0] Session exists after timeout, sign in was successful")
+              // Sign in was successful, continue
+            } else {
+              throw new Error("Sign in is taking longer than expected. Please try again.")
+            }
+          } else {
+            throw timeoutError
+          }
         }
 
-        console.log("[v0] Checking email confirmation...")
-        if (data.user && !data.user.email_confirmed_at) {
-          console.log("[v0] Email not confirmed, signing out")
-          await supabase.auth.signOut()
-          throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
-        }
-
-        console.log("[v0] Email confirmed, proceeding to close modal")
-        console.log("[v0] Current loading state:", isAuthLoading)
-        console.log("[v0] Current modal state:", showAuthModal)
-
-        console.log("[v0] Clearing form fields...")
+        // Clear form and close modal
         setEmail("")
         setPassword("")
         setFirstName("")
         setLastName("")
         setPhone("")
         setAuthError("")
-
-        console.log("[v0] Setting loading to false...")
         setIsAuthLoading(false)
-
-        console.log("[v0] Closing modal...")
         setShowAuthModal(false)
-
-        console.log("[v0] All state updates queued")
-        console.log("[v0] Sign in flow complete")
+        console.log("[v0] Sign in complete, modal closed")
       }
     } catch (error: any) {
       console.log("[v0] Auth error caught:", error.message)
