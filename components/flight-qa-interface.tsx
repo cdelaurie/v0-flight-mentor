@@ -213,9 +213,16 @@ function FlightQAInterface() {
 
       if (event === "SIGNED_IN" && session?.user) {
         console.log("[v0] Starting profile fetch for user:", session.user.id)
-        // CLOSE AUTH MODAL IMMEDIATELY WHEN SIGNED IN
+        console.log("[v0] Closing auth modal from SIGNED_IN event")
         setShowAuthModal(false)
         setIsAuthLoading(false)
+        // Clear form fields
+        setEmail("")
+        setPassword("")
+        setFirstName("")
+        setLastName("")
+        setPhone("")
+        setAuthError("")
 
         // Fetch profile when user signs in with retry logic
         let retries = 3
@@ -319,8 +326,14 @@ function FlightQAInterface() {
   }, [])
 
   const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault()
+    if (e) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    console.log("[v0] ===== handleAuth CALLED =====")
     console.log("[v0] handleAuth started, mode:", authMode)
+    console.log("[v0] Form event:", e?.type)
+
     setIsAuthLoading(true)
     setAuthError("")
 
@@ -359,58 +372,30 @@ function FlightQAInterface() {
         console.log("[v0] Signup successful, will close modal in 2s")
       } else {
         console.log("[v0] Attempting sign in for:", email)
+        console.log("[v0] About to call signInWithPassword...")
 
-        // Create a timeout promise that resolves after 3 seconds
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Sign in timeout")), 3000))
-
-        // Race between sign in and timeout
-        const signInPromise = supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
         })
 
-        try {
-          const { data, error } = (await Promise.race([signInPromise, timeoutPromise])) as any
+        console.log("[v0] signInWithPassword completed")
+        console.log("[v0] Sign in response - has user:", !!data?.user, "has error:", !!error)
 
-          if (error) {
-            throw error
-          }
-
-          if (data.user && !data.user.email_confirmed_at) {
-            await supabase.auth.signOut()
-            throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
-          }
-        } catch (timeoutError: any) {
-          // If timeout, check if auth state changed (sign in was actually successful)
-          if (timeoutError.message === "Sign in timeout") {
-            console.log("[v0] Sign in timed out, but checking auth state...")
-            // Wait a bit for auth state to update
-            await new Promise((resolve) => setTimeout(resolve, 500))
-
-            const {
-              data: { session },
-            } = await supabase.auth.getSession()
-            if (session) {
-              console.log("[v0] Session exists after timeout, sign in was successful")
-              // Sign in was successful, continue
-            } else {
-              throw new Error("Sign in is taking longer than expected. Please try again.")
-            }
-          } else {
-            throw timeoutError
-          }
+        if (error) {
+          console.log("[v0] Sign in error:", error.message)
+          throw error
         }
 
-        // Clear form and close modal
-        setEmail("")
-        setPassword("")
-        setFirstName("")
-        setLastName("")
-        setPhone("")
-        setAuthError("")
-        setIsAuthLoading(false)
-        setShowAuthModal(false)
-        console.log("[v0] Sign in complete, modal closed")
+        if (data.user && !data.user.email_confirmed_at) {
+          console.log("[v0] Email not confirmed, signing out")
+          await supabase.auth.signOut()
+          throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
+        }
+
+        console.log("[v0] Sign in successful, user:", data.user.email)
+        // Don't close modal here - let onAuthStateChange handle it
+        console.log("[v0] Waiting for auth state change to close modal...")
       }
     } catch (error: any) {
       console.log("[v0] Auth error caught:", error.message)
