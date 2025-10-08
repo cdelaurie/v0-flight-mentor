@@ -317,44 +317,55 @@ function FlightQAInterface() {
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault()
+    console.log("[v0] handleAuth started, mode:", authMode)
     setIsAuthLoading(true)
     setAuthError("")
 
     try {
       if (authMode === "signup") {
-        const { data, error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: "https://flightmentor.app",
-            data: {
-              first_name: firstName,
-              last_name: lastName,
-              phone: phone,
-              username: email,
-            },
+        console.log("[v0] Attempting signup for:", email)
+        const response = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
           },
+          body: JSON.stringify({
+            email,
+            password,
+            firstName,
+            lastName,
+            phone,
+          }),
         })
 
-        if (error) throw error
+        const result = await response.json()
+        console.log("[v0] Signup response:", { ok: response.ok, result })
+
+        if (!response.ok) {
+          throw new Error(result.error || "Failed to create account")
+        }
 
         setAuthError("✅ Account created! Please check your email to verify your account before signing in.")
         setIsAuthLoading(false)
+        console.log("[v0] Signup successful, loading set to false")
       } else {
+        console.log("[v0] Attempting sign in for:", email)
         const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
         })
 
+        console.log("[v0] Sign in response:", { error: error?.message, userId: data.user?.id })
+
         if (error) throw error
 
         if (data.user && !data.user.email_confirmed_at) {
+          console.log("[v0] Email not confirmed, signing out")
           await supabase.auth.signOut()
           throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
         }
 
-        // Wait a moment for session to be established in cookies
-        await new Promise((resolve) => setTimeout(resolve, 500))
+        console.log("[v0] Sign in successful, closing modal")
 
         // Reset form and close modal
         setEmail("")
@@ -365,10 +376,10 @@ function FlightQAInterface() {
         setShowAuthModal(false)
         setIsAuthLoading(false)
 
-        // The onAuthStateChange listener will handle fetching the profile
-        // No need to call router.refresh() which causes remounting issues
+        console.log("[v0] Modal closed, loading set to false")
       }
     } catch (error: any) {
+      console.log("[v0] Auth error:", error.message)
       if (error.message.includes("Invalid login credentials")) {
         setAuthError("Invalid email or password. Please try again.")
       } else if (error.message.includes("Email not confirmed")) {
@@ -377,6 +388,7 @@ function FlightQAInterface() {
         setAuthError(error.message)
       }
       setIsAuthLoading(false)
+      console.log("[v0] Error handled, loading set to false")
     }
   }
 
@@ -1560,7 +1572,7 @@ function FlightQAInterface() {
                   <CardContent className="p-4">
                     <div className="flex items-start gap-3">
                       <div
-                        className={`flex items-center justify-center w-8 h-8 rounded-full flex-shrink-0 ${
+                        className={`flex items-center justify-center w-8 h-8 rounded-full ${
                           message.type === "question" || message.type === "follow-up"
                             ? "bg-blue-500"
                             : message.type === "answer"
