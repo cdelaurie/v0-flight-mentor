@@ -204,14 +204,21 @@ function FlightQAInterface() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       console.log("[v0] Auth state changed:", event)
+      console.log("[v0] Session exists:", !!session)
+      console.log("[v0] User ID:", session?.user?.id)
+      console.log("[v0] Email confirmed:", session?.user?.email_confirmed_at)
 
       if (event === "SIGNED_IN" && session?.user) {
+        console.log("[v0] Starting profile fetch for user:", session.user.id)
         // Fetch profile when user signs in with retry logic
         let retries = 3
         let profileData = null
 
         while (retries > 0 && !profileData) {
+          console.log("[v0] Profile fetch attempt:", 4 - retries)
           const { data, error } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
+
+          console.log("[v0] Profile fetch result:", { hasData: !!data, error: error?.message })
 
           if (data) {
             profileData = data
@@ -227,6 +234,7 @@ function FlightQAInterface() {
         }
 
         if (profileData) {
+          console.log("[v0] Profile loaded successfully:", profileData.email)
           setProfile({
             id: session.user.id,
             email: session.user.email!,
@@ -256,6 +264,7 @@ function FlightQAInterface() {
           })
         }
       } else if (event === "SIGNED_OUT") {
+        console.log("[v0] User signed out")
         setProfile(null)
       }
     })

@@ -38,7 +38,12 @@ export default function LoginPage() {
         password: formData.password,
       })
 
-      console.log("[v0] Login response:", { data, error: authError })
+      console.log("[v0] Login response:", {
+        hasUser: !!data.user,
+        hasSession: !!data.session,
+        emailConfirmed: data.user?.email_confirmed_at,
+        error: authError?.message,
+      })
 
       if (authError) {
         console.log("[v0] Login error:", authError.message)
@@ -47,9 +52,12 @@ export default function LoginPage() {
 
       if (data.user && data.session) {
         console.log("[v0] Login successful, user:", data.user.email)
-        console.log("[v0] Session established:", !!data.session)
+        console.log("[v0] Session established, redirecting to home...")
+
+        await new Promise((resolve) => setTimeout(resolve, 500))
 
         router.push("/")
+        console.log("[v0] Router.push called")
       } else {
         throw new Error("No user or session returned from login")
       }
