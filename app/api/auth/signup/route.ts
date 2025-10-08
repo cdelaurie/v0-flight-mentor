@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
       email,
       password,
       options: {
+        emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/auth/callback`,
         data: {
           first_name: firstName,
           last_name: lastName,
@@ -88,7 +89,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "Account created successfully! Please check your email to verify your account, then sign in.",
+      message: "Account created! Please sign in to continue.",
     })
   } catch (error: any) {
     console.error("[v0] Signup error:", error)
