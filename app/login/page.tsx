@@ -49,11 +49,7 @@ export default function LoginPage() {
         console.log("[v0] Login successful, user:", data.user.email)
         console.log("[v0] Session established:", !!data.session)
 
-        router.refresh()
-
-        setTimeout(() => {
-          router.push("/")
-        }, 500)
+        router.push("/")
       } else {
         throw new Error("No user or session returned from login")
       }

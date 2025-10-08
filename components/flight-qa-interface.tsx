@@ -180,14 +180,10 @@ function FlightQAInterface() {
       } = await supabase.auth.getSession()
 
       if (session?.user) {
-        // Initial profile fetch on load
-        const { data: profileData, error } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", session.user.id)
-          .single()
+        // Fetch profile when component mounts
+        const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
 
-        if (!error && profileData) {
+        if (profileData) {
           setProfile({
             id: session.user.id,
             email: session.user.email!,
@@ -198,14 +194,10 @@ function FlightQAInterface() {
             phone: profileData.phone || "",
             username: profileData.username || "",
           })
-        } else if (error) {
-          console.error("[v0] Profile fetch error:", error)
-          console.log("[v0] Signing out due to missing profile")
-          await supabase.auth.signOut()
-          setProfile(null)
         }
       }
     }
+
     checkAuth()
 
     const {
@@ -214,12 +206,25 @@ function FlightQAInterface() {
       console.log("[v0] Auth state changed:", event)
 
       if (event === "SIGNED_IN" && session?.user) {
-        // Fetch profile when user signs in
-        const { data: profileData, error: profileError } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", session.user.id)
-          .single()
+        // Fetch profile when user signs in with retry logic
+        let retries = 3
+        let profileData = null
+
+        while (retries > 0 && !profileData) {
+          const { data, error } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
+
+          if (data) {
+            profileData = data
+            break
+          }
+
+          if (error && retries > 1) {
+            console.log(`[v0] Profile fetch failed, retrying... (${retries - 1} attempts left)`)
+            await new Promise((resolve) => setTimeout(resolve, 1000))
+          }
+
+          retries--
+        }
 
         if (profileData) {
           setProfile({
@@ -233,11 +238,22 @@ function FlightQAInterface() {
             username: profileData.username || "",
           })
         } else {
-          console.error("[v0] Profile not found after sign-in:", profileError)
-          console.log("[v0] Signing out due to missing profile")
-          await supabase.auth.signOut()
-          setProfile(null)
-          setAuthError("Account setup incomplete. Please contact support.")
+          console.error("[v0] Profile not found after sign-in and retries")
+          setProfile({
+            id: session.user.id,
+            email: session.user.email!,
+            subscription_tier: "free",
+            first_name: "",
+            last_name: "",
+            full_name: "",
+            phone: "",
+            username: "",
+          })
+          toast({
+            title: "Profile Loading Issue",
+            description: "Your profile couldn't be loaded. Some features may be limited. Please refresh the page.",
+            variant: "destructive",
+          })
         }
       } else if (event === "SIGNED_OUT") {
         setProfile(null)
@@ -248,7 +264,7 @@ function FlightQAInterface() {
     return () => {
       subscription.unsubscribe()
     }
-  }, [])
+  }, [supabase, toast]) // Added supabase and toast as dependencies
 
   useEffect(() => {
     const fetchUsageStats = async () => {
