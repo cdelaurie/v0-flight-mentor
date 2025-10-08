@@ -127,12 +127,25 @@ export default function PricingPage() {
       if (!response.ok) {
         if (data.setupInstructions) {
           toast({
-            title: "Stripe Setup Required",
-            description: `${data.details}\n\nSetup Steps:\n1. ${data.setupInstructions.step1}\n2. ${data.setupInstructions.step2}\n3. ${data.setupInstructions.step3}\n4. ${data.setupInstructions.step4}`,
+            title: "Stripe Configuration Required",
+            description: data.details,
+            variant: "destructive",
+            duration: 10000,
+          })
+
+          // Show detailed setup instructions in console for admin
+          console.error("[v0] Stripe Setup Required:")
+          console.error("[v0] 1.", data.setupInstructions.step1)
+          console.error("[v0] 2.", data.setupInstructions.step2)
+          console.error("[v0] 3.", data.setupInstructions.step3)
+          console.error("[v0] 4.", data.setupInstructions.step4)
+          console.error("[v0] Current Price ID:", plan.stripePrice?.[billingCycle])
+        } else {
+          toast({
+            title: "Error",
+            description: data.details || data.error || "Failed to start checkout",
             variant: "destructive",
           })
-        } else {
-          throw new Error(data.error || `HTTP error! status: ${response.status}`)
         }
         return
       }
