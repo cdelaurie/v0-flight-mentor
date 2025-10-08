@@ -180,22 +180,55 @@ function FlightQAInterface() {
       } = await supabase.auth.getSession()
 
       if (session?.user) {
+        console.log("[v0] Initial session found, user:", session.user.email)
         // CLOSE AUTH MODAL IF USER IS ALREADY SIGNED IN
         setShowAuthModal(false)
 
-        // Fetch profile when component mounts
-        const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
+        try {
+          const { data: profileData, error } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", session.user.id)
+            .single()
 
-        if (profileData) {
+          if (profileData) {
+            console.log("[v0] Initial profile loaded:", profileData.email)
+            setProfile({
+              id: session.user.id,
+              email: session.user.email!,
+              subscription_tier: profileData.subscription_tier || "free",
+              first_name: profileData.first_name || "",
+              last_name: profileData.last_name || "",
+              full_name: profileData.full_name || "",
+              phone: profileData.phone || "",
+              username: profileData.username || "",
+            })
+          } else if (error) {
+            console.error("[v0] Profile fetch error on mount:", error)
+            // Set a default profile so UI updates
+            setProfile({
+              id: session.user.id,
+              email: session.user.email!,
+              subscription_tier: "free",
+              first_name: "",
+              last_name: "",
+              full_name: "",
+              phone: "",
+              username: "",
+            })
+          }
+        } catch (err) {
+          console.error("[v0] Profile fetch exception:", err)
+          // Set a default profile so UI updates
           setProfile({
             id: session.user.id,
             email: session.user.email!,
-            subscription_tier: profileData.subscription_tier || "free",
-            first_name: profileData.first_name || "",
-            last_name: profileData.last_name || "",
-            full_name: profileData.full_name || "",
-            phone: profileData.phone || "",
-            username: profileData.username || "",
+            subscription_tier: "free",
+            first_name: "",
+            last_name: "",
+            full_name: "",
+            phone: "",
+            username: "",
           })
         }
       }
@@ -224,7 +257,6 @@ function FlightQAInterface() {
         setPhone("")
         setAuthError("")
 
-        // Fetch profile when user signs in with retry logic
         let retries = 3
         let profileData = null
 
@@ -239,9 +271,12 @@ function FlightQAInterface() {
             break
           }
 
-          if (error && retries > 1) {
-            console.log(`[v0] Profile fetch failed, retrying... (${retries - 1} attempts left)`)
-            await new Promise((resolve) => setTimeout(resolve, 1000))
+          if (error) {
+            console.log("[v0] Profile fetch error:", error.message)
+            if (retries > 1) {
+              console.log(`[v0] Retrying... (${retries - 1} attempts left)`)
+              await new Promise((resolve) => setTimeout(resolve, 1000))
+            }
           }
 
           retries--
@@ -260,7 +295,8 @@ function FlightQAInterface() {
             username: profileData.username || "",
           })
         } else {
-          console.error("[v0] Profile not found after sign-in and retries")
+          console.log("[v0] Profile not found, creating default profile state")
+          // Set default profile immediately so UI updates
           setProfile({
             id: session.user.id,
             email: session.user.email!,
@@ -271,14 +307,9 @@ function FlightQAInterface() {
             phone: "",
             username: "",
           })
-          toast({
-            title: "Profile Loading Issue",
-            description: "Your profile couldn't be loaded. Some features may be limited. Please refresh the page.",
-            variant: "destructive",
-          })
         }
       } else if (event === "SIGNED_OUT") {
-        console.log("[v0] User signed out")
+        console.log("[v0] User signed out, clearing profile")
         setProfile(null)
       }
     })
