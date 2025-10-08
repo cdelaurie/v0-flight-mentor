@@ -352,36 +352,56 @@ function FlightQAInterface() {
         console.log("[v0] Signup successful, will close modal in 2s")
       } else {
         console.log("[v0] Attempting sign in for:", email)
+        console.log("[v0] About to call signInWithPassword...")
+
         const { data, error } = await supabase.auth.signInWithPassword({
           email,
           password,
         })
 
-        console.log("[v0] Sign in response:", { error: error?.message, userId: data.user?.id })
+        console.log("[v0] signInWithPassword completed")
+        console.log("[v0] Sign in response:", {
+          hasError: !!error,
+          errorMessage: error?.message,
+          userId: data.user?.id,
+          emailConfirmed: data.user?.email_confirmed_at,
+        })
 
-        if (error) throw error
+        if (error) {
+          console.log("[v0] Sign in error detected, throwing...")
+          throw error
+        }
 
+        console.log("[v0] Checking email confirmation...")
         if (data.user && !data.user.email_confirmed_at) {
           console.log("[v0] Email not confirmed, signing out")
           await supabase.auth.signOut()
           throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
         }
 
-        console.log("[v0] Sign in successful, closing modal immediately")
+        console.log("[v0] Email confirmed, proceeding to close modal")
+        console.log("[v0] Current loading state:", isAuthLoading)
+        console.log("[v0] Current modal state:", showAuthModal)
 
+        console.log("[v0] Clearing form fields...")
         setEmail("")
         setPassword("")
         setFirstName("")
         setLastName("")
         setPhone("")
         setAuthError("")
+
+        console.log("[v0] Setting loading to false...")
         setIsAuthLoading(false)
+
+        console.log("[v0] Closing modal...")
         setShowAuthModal(false)
 
-        console.log("[v0] Modal closed, loading cleared")
+        console.log("[v0] All state updates queued")
+        console.log("[v0] Sign in flow complete")
       }
     } catch (error: any) {
-      console.log("[v0] Auth error:", error.message)
+      console.log("[v0] Auth error caught:", error.message)
       if (error.message.includes("Invalid login credentials")) {
         setAuthError("Invalid email or password. Please try again.")
       } else if (error.message.includes("Email not confirmed")) {
