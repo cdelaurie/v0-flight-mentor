@@ -217,7 +217,11 @@ function FlightQAInterface() {
 
       if (event === "SIGNED_IN" && session?.user) {
         // Fetch profile when user signs in
-        const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
+        const { data: profileData, error: profileError } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", session.user.id)
+          .single()
 
         if (profileData) {
           setProfile({
@@ -230,6 +234,37 @@ function FlightQAInterface() {
             phone: profileData.phone || "",
             username: profileData.username || "",
           })
+        } else if (profileError?.code === "PGRST116") {
+          // Profile doesn't exist, create it
+          console.log("[v0] Profile not found, creating one")
+          const { data: newProfile, error: createError } = await supabase
+            .from("profiles")
+            .insert({
+              id: session.user.id,
+              email: session.user.email!,
+              subscription_tier: "free",
+              first_name: session.user.user_metadata?.first_name || "",
+              last_name: session.user.user_metadata?.last_name || "",
+              full_name: session.user.user_metadata?.full_name || "",
+              phone: session.user.user_metadata?.phone || "",
+            })
+            .select()
+            .single()
+
+          if (newProfile) {
+            setProfile({
+              id: session.user.id,
+              email: session.user.email!,
+              subscription_tier: "free",
+              first_name: newProfile.first_name || "",
+              last_name: newProfile.last_name || "",
+              full_name: newProfile.full_name || "",
+              phone: newProfile.phone || "",
+              username: "",
+            })
+          } else {
+            console.error("[v0] Failed to create profile:", createError)
+          }
         }
       } else if (event === "SIGNED_OUT") {
         setProfile(null)
@@ -241,43 +276,6 @@ function FlightQAInterface() {
       subscription.unsubscribe()
     }
   }, [])
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("trialQuestionsUsed")
-      if (stored) {
-        setTrialQuestionsUsed(Number.parseInt(stored, 10))
-      }
-    }
-  }, [])
-
-  const fetchProfileInBackground = async (userId: string) => {
-    try {
-      const { data: profileData, error } = await supabase
-        .from("profiles")
-        .select("subscription_tier, first_name, last_name, full_name, phone, username")
-        .eq("id", userId)
-        .maybeSingle()
-
-      if (!error && profileData) {
-        setProfile((prev) =>
-          prev
-            ? {
-                ...prev,
-                subscription_tier: profileData.subscription_tier || "free",
-                first_name: profileData.first_name || "",
-                last_name: profileData.last_name || "",
-                full_name: profileData.full_name || "",
-                phone: profileData.phone || "",
-                username: profileData.username || "",
-              }
-            : null,
-        )
-      }
-    } catch (error) {
-      console.log("[v0] Background profile fetch failed, using default tier")
-    }
-  }
 
   useEffect(() => {
     const fetchUsageStats = async () => {
@@ -324,26 +322,23 @@ function FlightQAInterface() {
     try {
       if (authMode === "signup") {
         console.log("[v0] Attempting signup for:", email)
-        const response = await fetch("/api/auth/signup", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              first_name: firstName,
+              last_name: lastName,
+              full_name: `${firstName} ${lastName}`,
+              phone: phone,
+            },
+            emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || window.location.origin,
           },
-          body: JSON.stringify({
-            email,
-            password,
-            firstName,
-            lastName,
-            phone,
-          }),
         })
 
-        const result = await response.json()
-        console.log("[v0] Signup response:", { ok: response.ok, result })
+        console.log("[v0] Signup response:", { error: error?.message, userId: data.user?.id })
 
-        if (!response.ok) {
-          throw new Error(result.error || "Failed to create account")
-        }
+        if (error) throw error
 
         setAuthError("✅ Account created! Please check your email to verify your account before signing in.")
         setIsAuthLoading(false)
