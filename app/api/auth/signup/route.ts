@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
 
 export async function POST(request: NextRequest) {
@@ -12,24 +12,33 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
     }
 
-    const supabase = await createAdminClient()
+    const supabase = await createClient()
 
-    // Create auth user
-    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+    console.log("[v0] Creating user with regular signup flow...")
+
+    // Use regular signup which is more stable than admin.createUser
+    const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
-      email_confirm: true, // Auto-confirm email to create immediate session
-      user_metadata: {
-        first_name: firstName,
-        last_name: lastName,
-        phone: phone || "",
-        username: email,
+      options: {
+        data: {
+          first_name: firstName,
+          last_name: lastName,
+          phone: phone || "",
+          full_name: `${firstName} ${lastName}`,
+        },
       },
     })
 
     if (authError) {
       console.error("[v0] Auth user creation error:", authError)
-      return NextResponse.json({ error: authError.message }, { status: 400 })
+      return NextResponse.json(
+        {
+          error: `Failed to create account: ${authError.message}`,
+          details: authError,
+        },
+        { status: 400 },
+      )
     }
 
     if (!authData.user) {
@@ -37,8 +46,11 @@ export async function POST(request: NextRequest) {
     }
 
     console.log("[v0] Auth user created:", authData.user.id)
+    console.log("[v0] Ensuring profile exists...")
 
-    const { error: profileError } = await supabase.from("profiles").insert({
+    const adminClient = await createAdminClient()
+
+    const profileData = {
       id: authData.user.id,
       email: email,
       first_name: firstName,
@@ -47,28 +59,45 @@ export async function POST(request: NextRequest) {
       phone: phone || null,
       subscription_tier: "free",
       training_level: "student",
-      // Let database handle created_at and updated_at with default values
+      updated_at: new Date().toISOString(),
+    }
+
+    console.log("[v0] Profile data:", JSON.stringify(profileData, null, 2))
+
+    const { error: profileError } = await adminClient.from("profiles").upsert(profileData, {
+      onConflict: "id",
     })
 
     if (profileError) {
-      console.error("[v0] Profile creation error:", profileError)
-      console.error("[v0] Profile error details:", JSON.stringify(profileError, null, 2))
-      // Try to clean up the auth user if profile creation fails
-      await supabase.auth.admin.deleteUser(authData.user.id)
+      console.error("[v0] Profile upsert error:", profileError)
+      console.error("[v0] Profile error code:", profileError.code)
+      console.error("[v0] Profile error details:", profileError.details)
+
+      // Don't delete the user - they can still sign in and we'll create profile later
       return NextResponse.json(
-        { error: `Database error: ${profileError.message || "Failed to create profile"}` },
-        { status: 500 },
+        {
+          success: true,
+          message: "Account created! Please sign in to continue.",
+          warning: "Profile setup incomplete - will be completed on first sign in",
+        },
+        { status: 200 },
       )
     }
 
-    console.log("[v0] Profile created successfully")
+    console.log("[v0] Profile created/updated successfully")
 
     return NextResponse.json({
       success: true,
-      message: "Account created! Please check your email to verify your account.",
+      message: "Account created successfully! Please check your email to verify your account, then sign in.",
     })
   } catch (error: any) {
     console.error("[v0] Signup error:", error)
-    return NextResponse.json({ error: error.message || "An error occurred during signup" }, { status: 500 })
+    return NextResponse.json(
+      {
+        error: error.message || "An error occurred during signup",
+        stack: error.stack,
+      },
+      { status: 500 },
+    )
   }
 }

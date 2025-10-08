@@ -2,7 +2,6 @@
 
 import type React from "react"
 
-import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -30,7 +29,6 @@ export default function CreateAccountPage() {
 
   const handleCreateAccount = async (e: React.FormEvent) => {
     e.preventDefault()
-    const supabase = createClient()
     setIsLoading(true)
     setError(null)
 
@@ -48,37 +46,31 @@ export default function CreateAccountPage() {
     }
 
     try {
-      const redirectUrl =
-        process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ||
-        (typeof window !== "undefined"
-          ? `${window.location.origin}/create-account/success`
-          : "https://flightmentor.app/create-account/success")
-
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: formData.email,
-        password: formData.password,
-        options: {
-          emailRedirectTo: redirectUrl,
-          data: {
-            first_name: formData.firstName,
-            last_name: formData.lastName,
-            phone: formData.phone,
-            username: formData.email, // Use email as username
-          },
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          phone: formData.phone,
+        }),
       })
 
-      if (authError) throw authError
+      const data = await response.json()
 
-      if (authData?.user && !authData.user.confirmed_at) {
-        // Email confirmation required - show success message
-        router.push("/create-account/success")
-      } else {
-        // Auto-confirmed (development mode) - redirect to app
-        router.push("/")
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to create account")
       }
+
+      // Success - redirect to login
+      router.push("/login?message=Account created successfully! Please sign in.")
     } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "An error occurred")
+      console.error("[v0] Signup error:", error)
+      setError(error instanceof Error ? error.message : "An error occurred during signup")
     } finally {
       setIsLoading(false)
     }
@@ -89,8 +81,8 @@ export default function CreateAccountPage() {
       <div className="w-full max-w-md">
         <Card className="glass-effect">
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl font-bold text-primary">Create Account</CardTitle>
-            <CardDescription>Join FlightMentor and start your aviation journey</CardDescription>
+            <CardTitle className="text-2xl font-bold text-primary">Join FlightMentor</CardTitle>
+            <CardDescription>Create your account and start your aviation journey</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleCreateAccount} className="space-y-4">
@@ -100,7 +92,7 @@ export default function CreateAccountPage() {
                   <Input
                     id="firstName"
                     type="text"
-                    placeholder="John"
+                    placeholder="Chase"
                     required
                     value={formData.firstName}
                     onChange={(e) => handleInputChange("firstName", e.target.value)}
@@ -111,7 +103,7 @@ export default function CreateAccountPage() {
                   <Input
                     id="lastName"
                     type="text"
-                    placeholder="Doe"
+                    placeholder="DeLaurie"
                     required
                     value={formData.lastName}
                     onChange={(e) => handleInputChange("lastName", e.target.value)}
@@ -120,11 +112,11 @@ export default function CreateAccountPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email/Username</Label>
+                <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
                   type="email"
-                  placeholder="john.doe@example.com"
+                  placeholder="chase@example.com"
                   required
                   value={formData.email}
                   onChange={(e) => handleInputChange("email", e.target.value)}
@@ -136,7 +128,7 @@ export default function CreateAccountPage() {
                 <Input
                   id="phone"
                   type="tel"
-                  placeholder="+1 (555) 123-4567"
+                  placeholder="9494419702"
                   required
                   value={formData.phone}
                   onChange={(e) => handleInputChange("phone", e.target.value)}
@@ -167,7 +159,11 @@ export default function CreateAccountPage() {
                 />
               </div>
 
-              {error && <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">{error}</div>}
+              {error && (
+                <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md border border-destructive/20">
+                  {error}
+                </div>
+              )}
 
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? "Creating Account..." : "Create Account"}
