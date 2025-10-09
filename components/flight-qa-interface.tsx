@@ -175,9 +175,19 @@ function FlightQAInterface() {
 
   useEffect(() => {
     const checkAuth = async () => {
+      console.log("[v0] ===== INITIAL AUTH CHECK =====")
+      console.log("[v0] Environment:", process.env.NODE_ENV)
+      console.log("[v0] Window location:", window.location.hostname)
+
       const {
         data: { session },
       } = await supabase.auth.getSession()
+
+      console.log("[v0] Initial session check:", {
+        hasSession: !!session,
+        userId: session?.user?.id,
+        email: session?.user?.email,
+      })
 
       if (session?.user) {
         console.log("[v0] Initial session found, user:", session.user.email)
@@ -1319,6 +1329,11 @@ function FlightQAInterface() {
   )
 
   const renderUserMenu = () => {
+    console.log(
+      "[v0] renderUserMenu called, profile:",
+      profile ? `${profile.email} (${profile.subscription_tier})` : "null",
+    )
+
     if (!profile) {
       return (
         <Button
