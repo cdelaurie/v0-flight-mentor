@@ -283,15 +283,33 @@ function FlightQAInterface() {
         setPhone("")
         setAuthError("")
 
-        try {
-          console.log("[v0] Fetching profile...")
-          const { data: profileData, error } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", session.user.id)
-            .maybeSingle() // Use maybeSingle() to handle missing rows
+        const fetchWithTimeout = async () => {
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Profile fetch timeout")), 5000),
+          )
 
-          console.log("[v0] Profile fetch result:", { hasData: !!profileData, error: error?.message })
+          const fetchPromise = (async () => {
+            console.log("[v0] Fetching profile...")
+            const { data: profileData, error } = await supabase
+              .from("profiles")
+              .select("*")
+              .eq("id", session.user.id)
+              .maybeSingle()
+
+            console.log("[v0] Profile fetch result:", {
+              hasData: !!profileData,
+              error: error?.message,
+            })
+
+            return { profileData, error }
+          })()
+
+          return Promise.race([fetchPromise, timeoutPromise])
+        }
+
+        try {
+          const result = await fetchWithTimeout()
+          const { profileData, error } = result as any
 
           if (profileData) {
             console.log("[v0] Profile loaded successfully:", profileData.email)
@@ -337,19 +355,20 @@ function FlightQAInterface() {
             console.log("[v0] Profile state set, UI should update now")
           }
         } catch (err) {
-          console.error("[v0] Profile fetch error:", err)
-          // Always set a default profile so UI updates
-          setProfile({
+          console.error("[v0] Profile fetch error or timeout:", err)
+          // Always set a default profile so UI updates even if fetch fails
+          const defaultProfile = {
             id: session.user.id,
             email: session.user.email!,
-            subscription_tier: "free",
+            subscription_tier: "free" as const,
             first_name: "",
             last_name: "",
             full_name: "",
             phone: "",
             username: "",
-          })
-          console.log("[v0] Default profile set after error")
+          }
+          setProfile(defaultProfile)
+          console.log("[v0] Set default profile after error, UI should update now")
         }
       } else if (event === "SIGNED_OUT") {
         console.log("[v0] User signed out, clearing profile")
