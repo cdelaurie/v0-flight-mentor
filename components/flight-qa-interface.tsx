@@ -189,7 +189,7 @@ function FlightQAInterface() {
             .from("profiles")
             .select("*")
             .eq("id", session.user.id)
-            .single()
+            .maybeSingle() // Use maybeSingle() instead of single() to handle missing rows gracefully
 
           if (profileData) {
             console.log("[v0] Initial profile loaded:", profileData.email)
@@ -203,19 +203,35 @@ function FlightQAInterface() {
               phone: profileData.phone || "",
               username: profileData.username || "",
             })
-          } else if (error) {
-            console.error("[v0] Profile fetch error on mount:", error)
-            // Set a default profile so UI updates
-            setProfile({
+          } else {
+            // Profile doesn't exist yet, create default and insert into DB
+            console.log("[v0] No profile found, creating one...")
+            const defaultProfile = {
               id: session.user.id,
               email: session.user.email!,
-              subscription_tier: "free",
+              subscription_tier: "free" as const,
               first_name: "",
               last_name: "",
               full_name: "",
               phone: "",
               username: "",
+            }
+
+            // Try to insert the profile
+            const { error: insertError } = await supabase.from("profiles").insert({
+              id: session.user.id,
+              email: session.user.email!,
+              subscription_tier: "free",
             })
+
+            if (insertError) {
+              console.log("[v0] Profile insert failed (might already exist):", insertError.message)
+            } else {
+              console.log("[v0] Profile created successfully")
+            }
+
+            // Set profile state regardless of insert result
+            setProfile(defaultProfile)
           }
         } catch (err) {
           console.error("[v0] Profile fetch exception:", err)
@@ -257,46 +273,62 @@ function FlightQAInterface() {
         setPhone("")
         setAuthError("")
 
-        let retries = 3
-        let profileData = null
+        try {
+          console.log("[v0] Fetching profile...")
+          const { data: profileData, error } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", session.user.id)
+            .maybeSingle() // Use maybeSingle() to handle missing rows
 
-        while (retries > 0 && !profileData) {
-          console.log("[v0] Profile fetch attempt:", 4 - retries)
-          const { data, error } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
+          console.log("[v0] Profile fetch result:", { hasData: !!profileData, error: error?.message })
 
-          console.log("[v0] Profile fetch result:", { hasData: !!data, error: error?.message })
-
-          if (data) {
-            profileData = data
-            break
-          }
-
-          if (error) {
-            console.log("[v0] Profile fetch error:", error.message)
-            if (retries > 1) {
-              console.log(`[v0] Retrying... (${retries - 1} attempts left)`)
-              await new Promise((resolve) => setTimeout(resolve, 1000))
+          if (profileData) {
+            console.log("[v0] Profile loaded successfully:", profileData.email)
+            setProfile({
+              id: session.user.id,
+              email: session.user.email!,
+              subscription_tier: profileData.subscription_tier || "free",
+              first_name: profileData.first_name || "",
+              last_name: profileData.last_name || "",
+              full_name: profileData.full_name || "",
+              phone: profileData.phone || "",
+              username: profileData.username || "",
+            })
+          } else {
+            // Profile doesn't exist, create it
+            console.log("[v0] Profile not found, creating default profile")
+            const defaultProfile = {
+              id: session.user.id,
+              email: session.user.email!,
+              subscription_tier: "free" as const,
+              first_name: "",
+              last_name: "",
+              full_name: "",
+              phone: "",
+              username: "",
             }
+
+            // Try to insert the profile
+            const { error: insertError } = await supabase.from("profiles").insert({
+              id: session.user.id,
+              email: session.user.email!,
+              subscription_tier: "free",
+            })
+
+            if (insertError) {
+              console.log("[v0] Profile insert failed:", insertError.message)
+            } else {
+              console.log("[v0] Profile created in database")
+            }
+
+            // Set profile state immediately so UI updates
+            setProfile(defaultProfile)
+            console.log("[v0] Profile state set, UI should update now")
           }
-
-          retries--
-        }
-
-        if (profileData) {
-          console.log("[v0] Profile loaded successfully:", profileData.email)
-          setProfile({
-            id: session.user.id,
-            email: session.user.email!,
-            subscription_tier: profileData.subscription_tier || "free",
-            first_name: profileData.first_name || "",
-            last_name: profileData.last_name || "",
-            full_name: profileData.full_name || "",
-            phone: profileData.phone || "",
-            username: profileData.username || "",
-          })
-        } else {
-          console.log("[v0] Profile not found, creating default profile state")
-          // Set default profile immediately so UI updates
+        } catch (err) {
+          console.error("[v0] Profile fetch error:", err)
+          // Always set a default profile so UI updates
           setProfile({
             id: session.user.id,
             email: session.user.email!,
@@ -307,6 +339,7 @@ function FlightQAInterface() {
             phone: "",
             username: "",
           })
+          console.log("[v0] Default profile set after error")
         }
       } else if (event === "SIGNED_OUT") {
         console.log("[v0] User signed out, clearing profile")
