@@ -1,30 +1,16 @@
 "use client"
 
 import { DashboardContent } from "@/components/dashboard-content"
-import { createClient } from "@/lib/supabase/client"
-import { useEffect, useState } from "react"
+import { useAuth } from "@/lib/auth-context"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { LogIn, UserPlus, Home, MessageSquare, UserIcon } from "lucide-react"
 
 export default function DashboardPage() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true)
-  const supabase = createClient()
+  const { user, profile, isLoading } = useAuth()
 
-  useEffect(() => {
-    const checkAuth = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-      setIsAuthenticated(!!session?.user)
-      setIsCheckingAuth(false)
-    }
-    checkAuth()
-  }, [])
-
-  if (isCheckingAuth) {
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -32,7 +18,7 @@ export default function DashboardPage() {
     )
   }
 
-  if (!isAuthenticated) {
+  if (!user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6">
         <Card className="max-w-md w-full glass-effect border-primary/20 animate-fade-in">
@@ -76,5 +62,5 @@ export default function DashboardPage() {
     )
   }
 
-  return <DashboardContent user={null} />
+  return <DashboardContent user={user} profile={profile} />
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import type { User } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -8,7 +9,20 @@ import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { GlobalNavigation } from "@/components/global-navigation"
-import { Trophy, Target, TrendingUp, Award, BookOpen, Radio, FileCheck, Zap, Calendar, BarChart3 } from "lucide-react"
+import {
+  Target,
+  TrendingUp,
+  BookOpen,
+  Radio,
+  FileCheck,
+  Zap,
+  Calendar,
+  BarChart3,
+  Flame,
+  CheckCircle2,
+  Clock,
+  ArrowRight,
+} from "lucide-react"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
 
 interface UserProgress {
@@ -23,25 +37,57 @@ interface UserProgress {
   sessions_count: number
 }
 
-interface DashboardContentProps {
-  user?: User | null // Made user optional to handle no-auth case
+interface DailyChallenge {
+  id: string
+  title: string
+  description: string
+  target: number
+  current: number
+  reward: string
+  completed: boolean
 }
 
-export function DashboardContent({ user }: DashboardContentProps) {
+interface RecentActivity {
+  id: string
+  type: string
+  description: string
+  timestamp: string
+  score?: number
+}
+
+interface DashboardContentProps {
+  user?: User | null
+  profile?: {
+    id: string
+    email: string
+    subscription_tier: "free" | "premium" | "pro" | "elite"
+    first_name?: string
+    last_name?: string
+    full_name?: string
+    phone?: string
+    username?: string
+  } | null
+}
+
+export function DashboardContent({ user, profile: globalProfile }: DashboardContentProps) {
+  const router = useRouter()
   const [progress, setProgress] = useState<UserProgress[]>([])
   const [loading, setLoading] = useState(true)
-  const [profile, setProfile] = useState<any>(null)
+  const [profile, setProfile] = useState<any>(globalProfile)
+  const [dailyChallenges, setDailyChallenges] = useState<DailyChallenge[]>([])
+  const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([])
+  const [usageStats, setUsageStats] = useState<any>(null)
   const supabase = createClient()
 
   useEffect(() => {
     async function fetchData() {
       try {
         if (user?.id) {
-          // Fetch user profile
-          const { data: profileData } = await supabase.from("profiles").select("*").eq("id", user.id).single()
-          setProfile(profileData)
+          if (!globalProfile) {
+            const { data: profileData } = await supabase.from("profiles").select("*").eq("id", user.id).single()
+            setProfile(profileData)
+          }
 
-          // Fetch user progress
           const { data: progressData } = await supabase
             .from("user_progress")
             .select("*")
@@ -49,8 +95,60 @@ export function DashboardContent({ user }: DashboardContentProps) {
             .order("last_activity", { ascending: false })
 
           setProgress(progressData || [])
+
+          const today = new Date().toISOString().split("T")[0]
+          const { data: qaUsage } = await supabase
+            .from("qa_usage")
+            .select("questions_asked")
+            .eq("user_id", user.id)
+            .eq("usage_date", today)
+            .single()
+
+          const { data: checkrideUsage } = await supabase
+            .from("checkride_usage")
+            .select("*")
+            .eq("user_id", user.id)
+            .eq("usage_date", today)
+            .single()
+
+          const { data: atcUsage } = await supabase
+            .from("atc_usage")
+            .select("questions_asked")
+            .eq("user_id", user.id)
+            .eq("usage_date", today)
+            .single()
+
+          setUsageStats({
+            qa: qaUsage?.questions_asked || 0,
+            checkride: checkrideUsage?.hints_used || 0,
+            atc: atcUsage?.questions_asked || 0,
+          })
+
+          const challenges = generateDailyChallenges(profile, progressData || [], {
+            qa: qaUsage?.questions_asked || 0,
+            checkride: checkrideUsage?.hints_used || 0,
+            atc: atcUsage?.questions_asked || 0,
+          })
+          setDailyChallenges(challenges)
+
+          const { data: recentQuestions } = await supabase
+            .from("checkride_question_history")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("asked_at", { ascending: false })
+            .limit(5)
+
+          const activities: RecentActivity[] = (recentQuestions || []).map((q: any) => ({
+            id: q.id,
+            type: q.question_type,
+            description: `Answered ${q.question_type} question on ${q.question_topic}`,
+            timestamp: q.asked_at,
+            score: q.performance_score,
+          }))
+
+          setRecentActivity(activities)
         } else {
-          setProfile({ first_name: "Demo User" })
+          setProfile({ first_name: "Demo User", training_level: "student", subscription_tier: "free" })
           setProgress([
             {
               module_type: "atc-communications",
@@ -74,16 +172,34 @@ export function DashboardContent({ user }: DashboardContentProps) {
               last_activity: "2024-01-14",
               sessions_count: 5,
             },
+          ])
+          setDailyChallenges([
             {
-              module_type: "flight-knowledge",
-              total_questions_attempted: 28,
-              total_questions_correct: 24,
-              average_score: 85.7,
-              best_score: 92.0,
-              current_streak: 5,
-              longest_streak: 9,
-              last_activity: "2024-01-13",
-              sessions_count: 6,
+              id: "1",
+              title: "Morning Briefing",
+              description: "Answer 5 questions correctly",
+              target: 5,
+              current: 2,
+              reward: "+10 XP",
+              completed: false,
+            },
+            {
+              id: "2",
+              title: "Perfect Landing",
+              description: "Get 3 questions right in a row",
+              target: 3,
+              current: 1,
+              reward: "+15 XP",
+              completed: false,
+            },
+          ])
+          setRecentActivity([
+            {
+              id: "1",
+              type: "oral",
+              description: "Answered oral question on Weather Theory",
+              timestamp: new Date().toISOString(),
+              score: 85,
             },
           ])
         }
@@ -95,7 +211,62 @@ export function DashboardContent({ user }: DashboardContentProps) {
     }
 
     fetchData()
-  }, [user?.id, supabase]) // Updated dependency to handle optional user
+  }, [user?.id, supabase, globalProfile])
+
+  function generateDailyChallenges(profile: any, progress: UserProgress[], usage: any): DailyChallenge[] {
+    const challenges: DailyChallenge[] = []
+    const trainingLevel = profile?.training_level || "student"
+
+    const questionGoal = trainingLevel === "student" ? 5 : trainingLevel === "private" ? 10 : 15
+    const totalToday = usage.qa + usage.checkride + usage.atc
+    challenges.push({
+      id: "daily-questions",
+      title: "Daily Flight Briefing",
+      description: `Answer ${questionGoal} questions today`,
+      target: questionGoal,
+      current: totalToday,
+      reward: "+20 XP",
+      completed: totalToday >= questionGoal,
+    })
+
+    const avgAccuracy =
+      progress.length > 0 ? progress.reduce((sum, p) => sum + p.average_score, 0) / progress.length : 0
+    challenges.push({
+      id: "accuracy-boost",
+      title: "Precision Flying",
+      description: "Maintain 85% accuracy today",
+      target: 85,
+      current: Math.round(avgAccuracy),
+      reward: "+25 XP",
+      completed: avgAccuracy >= 85,
+    })
+
+    const maxStreak = Math.max(...progress.map((p) => p.current_streak), 0)
+    challenges.push({
+      id: "streak-master",
+      title: "Hot Streak",
+      description: "Get 5 correct answers in a row",
+      target: 5,
+      current: maxStreak,
+      reward: "+30 XP",
+      completed: maxStreak >= 5,
+    })
+
+    const weakestModule = progress.sort((a, b) => a.average_score - b.average_score)[0]
+    if (weakestModule) {
+      challenges.push({
+        id: "module-focus",
+        title: "Skill Builder",
+        description: `Practice ${weakestModule.module_type.replace("-", " ")}`,
+        target: 3,
+        current: 0,
+        reward: "+15 XP",
+        completed: false,
+      })
+    }
+
+    return challenges
+  }
 
   const totalQuestions = progress.reduce((sum, p) => sum + p.total_questions_attempted, 0)
   const totalCorrect = progress.reduce((sum, p) => sum + p.total_questions_correct, 0)
@@ -115,15 +286,27 @@ export function DashboardContent({ user }: DashboardContentProps) {
     "flight-knowledge": "Flight Knowledge",
   }
 
-  // Sample chart data - in real app this would come from training_sessions
-  const chartData = [
-    { name: "Week 1", score: 65 },
-    { name: "Week 2", score: 72 },
-    { name: "Week 3", score: 78 },
-    { name: "Week 4", score: 85 },
-    { name: "Week 5", score: 88 },
-    { name: "Week 6", score: 92 },
-  ]
+  const chartData =
+    progress.length > 0
+      ? progress
+          .slice(0, 6)
+          .reverse()
+          .map((p, i) => ({
+            name: `Session ${i + 1}`,
+            score: p.average_score,
+          }))
+      : [
+          { name: "Week 1", score: 65 },
+          { name: "Week 2", score: 72 },
+          { name: "Week 3", score: 78 },
+          { name: "Week 4", score: 85 },
+          { name: "Week 5", score: 88 },
+          { name: "Week 6", score: 92 },
+        ]
+
+  const trainingLevels = ["student", "private", "instrument", "commercial", "cfi", "atp"]
+  const currentLevelIndex = trainingLevels.indexOf(profile?.training_level || "student")
+  const trainingProgress = ((currentLevelIndex + 1) / trainingLevels.length) * 100
 
   if (loading) {
     return (
@@ -138,13 +321,80 @@ export function DashboardContent({ user }: DashboardContentProps) {
       <GlobalNavigation />
 
       <div className="container mx-auto px-6 py-8 max-w-7xl">
-        {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground mb-2">Welcome back, {profile?.first_name || "Pilot"}!</h1>
-          <p className="text-muted-foreground">Track your flight training progress and achievements</p>
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-foreground mb-2">
+                Welcome back, {profile?.first_name || "Pilot"}!
+              </h1>
+              <p className="text-muted-foreground">Track your flight training progress and achievements</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Badge variant="outline" className="text-sm px-3 py-1">
+                {profile?.training_level?.toUpperCase() || "STUDENT"}
+              </Badge>
+              <Badge variant="secondary" className="text-sm px-3 py-1 bg-primary/10 text-primary">
+                {profile?.subscription_tier?.toUpperCase() || "FREE"} TIER
+              </Badge>
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-sm mb-2">
+              <span className="text-muted-foreground">Training Progress</span>
+              <span className="text-muted-foreground">
+                {profile?.training_level?.charAt(0).toUpperCase() + profile?.training_level?.slice(1) || "Student"}{" "}
+                Pilot
+              </span>
+            </div>
+            <Progress value={trainingProgress} className="h-2" />
+          </div>
         </div>
 
-        {/* Overview Cards */}
+        <Card className="glass-effect mb-8 border-primary/20">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Flame className="h-5 w-5 text-secondary" />
+              Daily Challenges
+            </CardTitle>
+            <CardDescription>Complete challenges to earn rewards and improve your skills</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {dailyChallenges.map((challenge) => (
+                <div
+                  key={challenge.id}
+                  className={`p-4 rounded-lg border ${
+                    challenge.completed ? "bg-primary/5 border-primary/20" : "bg-card border-border"
+                  }`}
+                >
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1">
+                      <h4 className="font-semibold flex items-center gap-2">
+                        {challenge.title}
+                        {challenge.completed && <CheckCircle2 className="h-4 w-4 text-primary" />}
+                      </h4>
+                      <p className="text-sm text-muted-foreground mt-1">{challenge.description}</p>
+                    </div>
+                    <Badge variant="secondary" className="bg-secondary/10 text-secondary">
+                      {challenge.reward}
+                    </Badge>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Progress</span>
+                      <span className="font-medium">
+                        {challenge.current}/{challenge.target}
+                      </span>
+                    </div>
+                    <Progress value={(challenge.current / challenge.target) * 100} className="h-2" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <Card className="glass-effect">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -192,14 +442,13 @@ export function DashboardContent({ user }: DashboardContentProps) {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* Progress Chart */}
           <Card className="lg:col-span-2 glass-effect">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-primary" />
                 Performance Trend
               </CardTitle>
-              <CardDescription>Your progress over the last 6 weeks</CardDescription>
+              <CardDescription>Your progress over recent sessions</CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
@@ -220,50 +469,47 @@ export function DashboardContent({ user }: DashboardContentProps) {
             </CardContent>
           </Card>
 
-          {/* Achievements */}
           <Card className="glass-effect">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Trophy className="h-5 w-5 text-accent" />
-                Achievements
+                <Clock className="h-5 w-5 text-accent" />
+                Recent Activity
               </CardTitle>
-              <CardDescription>Your recent milestones</CardDescription>
+              <CardDescription>Your latest training sessions</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                  <Award className="h-5 w-5 text-primary" />
+              {recentActivity.length > 0 ? (
+                recentActivity.map((activity) => (
+                  <div key={activity.id} className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                      <FileCheck className="h-5 w-5 text-primary" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm truncate">{activity.description}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(activity.timestamp).toLocaleDateString()}
+                        </p>
+                        {activity.score && (
+                          <Badge variant="secondary" className="text-xs">
+                            {activity.score}%
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                  <p className="text-sm">No recent activity</p>
+                  <p className="text-xs mt-1">Start training to see your progress here</p>
                 </div>
-                <div>
-                  <p className="font-medium">First Solo</p>
-                  <p className="text-sm text-muted-foreground">Completed 100 questions</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center">
-                  <Zap className="h-5 w-5 text-accent" />
-                </div>
-                <div>
-                  <p className="font-medium">Hot Streak</p>
-                  <p className="text-sm text-muted-foreground">10 correct in a row</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center">
-                  <Radio className="h-5 w-5 text-secondary" />
-                </div>
-                <div>
-                  <p className="font-medium">Radio Master</p>
-                  <p className="text-sm text-muted-foreground">ATC communications expert</p>
-                </div>
-              </div>
+              )}
             </CardContent>
           </Card>
         </div>
 
-        {/* Module Progress */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           {progress.map((module) => {
             const IconComponent = moduleIcons[module.module_type as keyof typeof moduleIcons] || BookOpen
@@ -312,18 +558,19 @@ export function DashboardContent({ user }: DashboardContentProps) {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="w-full mt-4 bg-transparent"
+                    className="w-full mt-4 bg-transparent group"
                     onClick={() => {
                       if (module.module_type === "atc-communications") {
-                        window.location.href = "/?mode=atc-communications"
+                        router.push("/?mode=atc-communications")
                       } else if (module.module_type === "checkride-practice") {
-                        window.location.href = "/?mode=checkride-practice"
+                        router.push("/?mode=checkride-practice")
                       } else {
-                        window.location.href = "/"
+                        router.push("/")
                       }
                     }}
                   >
                     Continue Training
+                    <ArrowRight className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform" />
                   </Button>
                 </CardContent>
               </Card>
@@ -331,7 +578,6 @@ export function DashboardContent({ user }: DashboardContentProps) {
           })}
         </div>
 
-        {/* Quick Actions */}
         <Card className="glass-effect">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -342,10 +588,7 @@ export function DashboardContent({ user }: DashboardContentProps) {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Button
-                className="h-16 flex flex-col gap-2"
-                onClick={() => (window.location.href = "/?mode=atc-communications")}
-              >
+              <Button className="h-16 flex flex-col gap-2" onClick={() => router.push("/?mode=atc-communications")}>
                 <Radio className="h-5 w-5" />
                 ATC Practice
               </Button>
@@ -353,7 +596,7 @@ export function DashboardContent({ user }: DashboardContentProps) {
               <Button
                 variant="secondary"
                 className="h-16 flex flex-col gap-2"
-                onClick={() => (window.location.href = "/?mode=checkride-practice")}
+                onClick={() => router.push("/?mode=checkride-practice")}
               >
                 <FileCheck className="h-5 w-5" />
                 Checkride Prep
@@ -362,7 +605,7 @@ export function DashboardContent({ user }: DashboardContentProps) {
               <Button
                 variant="outline"
                 className="h-16 flex flex-col gap-2 bg-transparent"
-                onClick={() => (window.location.href = "/")}
+                onClick={() => router.push("/")}
               >
                 <BookOpen className="h-5 w-5" />
                 Flight Knowledge

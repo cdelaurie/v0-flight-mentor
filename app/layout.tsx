@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { Suspense } from "react"
 import { GlobalNavigation } from "@/components/global-navigation"
 import { ThemeProvider } from "@/components/theme-provider"
+import { AuthProvider } from "@/lib/auth-context"
 import "./globals.css"
 
 const inter = Inter({
@@ -132,9 +133,11 @@ export default function RootLayout({
     <html lang="en">
       <body className={`font-sans ${inter.variable} ${jetbrainsMono.variable}`}>
         <ThemeProvider>
-          <GlobalNavigation />
-          <Suspense fallback={null}>{children}</Suspense>
-          <Toaster />
+          <AuthProvider>
+            <GlobalNavigation />
+            <Suspense fallback={null}>{children}</Suspense>
+            <Toaster />
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

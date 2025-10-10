@@ -59,14 +59,21 @@ export async function POST(request: NextRequest) {
 
     console.log("[v0] Auth check:", { user: !!user, error: !!authError })
 
-    let baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://flightmentor.app"
+    const host = request.headers.get("host")
+    const protocol = request.headers.get("x-forwarded-proto") || "https"
 
-    // Add https:// if missing
-    if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
-      baseUrl = `https://${baseUrl}`
+    // Use the actual request host if available, otherwise fall back to env var
+    let baseUrl = host ? `${protocol}://${host}` : process.env.NEXT_PUBLIC_SITE_URL || "https://flightmentor.app"
+
+    // Ensure we never use a Stripe key as the URL
+    if (baseUrl.includes("pk_") || baseUrl.includes("sk_")) {
+      console.error("[v0] ERROR: Stripe key detected in baseUrl, using fallback")
+      baseUrl = "https://flightmentor.app"
     }
 
     console.log("[v0] Using base URL:", baseUrl)
+    console.log("[v0] Request host:", host)
+    console.log("[v0] Protocol:", protocol)
 
     const baseSessionConfig = {
       payment_method_types: ["card"],
@@ -93,6 +100,9 @@ export async function POST(request: NextRequest) {
         },
       },
     }
+
+    console.log("[v0] Success URL:", baseSessionConfig.success_url)
+    console.log("[v0] Cancel URL:", baseSessionConfig.cancel_url)
 
     if (authError || !user) {
       console.log("[v0] User not authenticated, creating guest checkout")

@@ -350,6 +350,10 @@ export async function POST(req: Request) {
 
     const systemPrompt = checkrideLevelPrompts[level]
 
+    let cachedQuestionId: string | undefined
+    let useCaching = false
+    // </CHANGE>
+
     if (action !== "get-usage") {
       if (!userId || userId === "anonymous") {
         return Response.json({ error: "Authentication required", requiresAuth: true }, { status: 401 })
@@ -381,6 +385,9 @@ export async function POST(req: Request) {
           { status: 403 },
         )
       }
+
+      // The variables are now declared at the top of the function
+      // </CHANGE>
     }
 
     if (action === "get-question-history") {
@@ -548,14 +555,13 @@ export async function POST(req: Request) {
           }
         }
 
-        const { cachedQuestionId } = body
-        if (cachedQuestionId) {
+        if (body.cachedQuestionId) {
           await adminSupabase
             .from("user_question_mastery")
             .upsert(
               {
                 user_id: userId,
-                cached_question_id: cachedQuestionId,
+                cached_question_id: body.cachedQuestionId,
                 used_hint: true,
                 mastered: false,
                 last_seen_at: new Date().toISOString(),
@@ -688,14 +694,13 @@ export async function POST(req: Request) {
           }
         }
 
-        const { cachedQuestionId } = body
-        if (cachedQuestionId) {
+        if (body.cachedQuestionId) {
           await adminSupabase
             .from("user_question_mastery")
             .upsert(
               {
                 user_id: userId,
-                cached_question_id: cachedQuestionId,
+                cached_question_id: body.cachedQuestionId,
                 used_answer: true,
                 mastered: false,
                 last_seen_at: new Date().toISOString(),
@@ -894,9 +899,6 @@ Format: "FINAL_EVALUATION: NEEDS_IMPROVEMENT
 
       const selectedTopic = getTopicCategory(randomTopicSelector, level)
       console.log("[v0] Selected topic:", selectedTopic)
-
-      let cachedQuestionId: string | undefined
-      let useCaching = false
 
       const isAuthenticated = userId && userId !== "anonymous"
 

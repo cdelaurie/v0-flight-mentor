@@ -18,7 +18,16 @@ export function createClient() {
     throw new Error(errorMsg)
   }
 
-  supabaseClient = createBrowserClient(supabaseUrl, supabaseAnonKey)
+  supabaseClient = createBrowserClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      storage: typeof window !== "undefined" ? window.localStorage : undefined,
+      storageKey: "supabase.auth.token",
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: true,
+    },
+  })
+  // </CHANGE>
 
   return supabaseClient
 }

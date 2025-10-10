@@ -173,6 +173,7 @@ function FlightQAInterface() {
   const atcScrollRef = useRef<HTMLDivElement>(null)
   const [showScrollButton, setShowScrollButton] = useState(false)
 
+  // Initial auth check and profile setup
   useEffect(() => {
     const checkAuth = async () => {
       console.log("[v0] ===== INITIAL AUTH CHECK =====")
@@ -363,11 +364,10 @@ function FlightQAInterface() {
       }
     })
 
-    // Cleanup subscription on unmount
     return () => {
       subscription.unsubscribe()
     }
-  }, [supabase, toast]) // Added supabase and toast as dependencies
+  }, [])
 
   useEffect(() => {
     const fetchUsageStats = async () => {

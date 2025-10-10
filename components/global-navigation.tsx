@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
@@ -29,6 +30,7 @@ export function GlobalNavigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [supabase, setSupabase] = useState<ReturnType<typeof createClient> | null>(null)
   const { toast } = useToast()
+  const router = useRouter()
 
   useEffect(() => {
     try {
@@ -37,6 +39,11 @@ export function GlobalNavigation() {
       console.error("Failed to initialize Supabase client:", error)
     }
   }, [])
+
+  const handleNavigation = (path: string) => {
+    setIsMenuOpen(false)
+    router.push(path)
+  }
 
   const handleSignOut = async () => {
     if (!supabase) return
@@ -87,10 +94,7 @@ export function GlobalNavigation() {
                   <h3 className="text-sm font-semibold text-muted-foreground mb-2 px-2">Navigation</h3>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full mb-2"
                   >
                     <Home className="w-4 h-4" />
@@ -98,10 +102,7 @@ export function GlobalNavigation() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/dashboard"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/dashboard")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full mb-2"
                   >
                     <User className="w-4 h-4" />
@@ -109,10 +110,7 @@ export function GlobalNavigation() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/pricing"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/pricing")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full mb-2"
                   >
                     <Star className="w-4 h-4" />
@@ -120,10 +118,7 @@ export function GlobalNavigation() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/community"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/community")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full mb-2"
                   >
                     <Users className="w-4 h-4" />
@@ -132,10 +127,7 @@ export function GlobalNavigation() {
                   <h3 className="text-sm font-semibold text-muted-foreground mb-2 px-2">Training</h3>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/")}
                     className="justify-start gap-3 h-12 text-base font-medium w-full mb-2"
                   >
                     <MessageSquare className="w-5 h-5" />
@@ -143,10 +135,7 @@ export function GlobalNavigation() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/?mode=checkride-practice"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/?mode=checkride-practice")}
                     className="justify-start gap-3 h-12 text-base font-medium w-full mb-2"
                   >
                     <FileCheck className="w-5 h-5" />
@@ -155,10 +144,7 @@ export function GlobalNavigation() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/?mode=atc-communications"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/?mode=atc-communications")}
                     className="justify-start gap-3 h-12 text-base font-medium w-full mb-2"
                   >
                     <Radio className="w-5 h-5" />
@@ -167,10 +153,7 @@ export function GlobalNavigation() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/checklist"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/checklist")}
                     className="justify-start gap-3 h-12 text-base font-medium w-full"
                   >
                     <FileCheck className="w-5 h-5" />
@@ -185,10 +168,7 @@ export function GlobalNavigation() {
                   <h3 className="text-sm font-semibold text-muted-foreground mb-2 px-2">Account</h3>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/profile"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/profile")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full"
                   >
                     <User className="w-4 h-4" />
@@ -196,10 +176,7 @@ export function GlobalNavigation() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/settings"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/settings")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full"
                   >
                     <Settings className="w-4 h-4" />
@@ -214,10 +191,7 @@ export function GlobalNavigation() {
                   <h3 className="text-sm font-semibold text-muted-foreground mb-2 px-2">Support</h3>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/help"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/help")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full"
                   >
                     <HelpCircle className="w-4 h-4" />
@@ -225,10 +199,7 @@ export function GlobalNavigation() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/contact"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/contact")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full"
                   >
                     <Mail className="w-4 h-4" />
@@ -243,10 +214,7 @@ export function GlobalNavigation() {
                   <h3 className="text-sm font-semibold text-muted-foreground mb-2 px-2">Legal</h3>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/privacy"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/privacy")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full"
                   >
                     <Shield className="w-4 h-4" />
@@ -254,10 +222,7 @@ export function GlobalNavigation() {
                   </Button>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      window.location.href = "/terms"
-                      setIsMenuOpen(false)
-                    }}
+                    onClick={() => handleNavigation("/terms")}
                     className="justify-start gap-3 h-10 text-sm font-medium w-full"
                   >
                     <FileText className="w-4 h-4" />
