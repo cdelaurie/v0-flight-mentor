@@ -1,4 +1,3 @@
-import { groq } from "@ai-sdk/groq"
 import { generateText } from "ai"
 import { createAdminClient } from "@/lib/supabase/server"
 
@@ -334,7 +333,7 @@ export async function POST(req: Request) {
       const runway = realisticExamples.runways[Math.floor(Math.random() * realisticExamples.runways.length)]
 
       const { text } = await generateText({
-        model: groq("llama-3.1-8b-instant"),
+        model: "groq/llama-3.1-8b-instant",
         messages: [
           {
             role: "system",
@@ -378,7 +377,7 @@ Format your response as a clear question with minimal setup context.`,
       const phraseologyExamples = realWorldPhraseology[communicationType]
 
       const { text } = await generateText({
-        model: groq("llama-3.1-8b-instant"),
+        model: "groq/llama-3.1-8b-instant",
         messages: [
           {
             role: "system",

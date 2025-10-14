@@ -57,6 +57,9 @@ interface CheckrideMessage {
     | "follow-up"
     | "error"
   content: string
+  imageUrl?: string
+  imageCaption?: string
+  // </CHANGE>
   level: TrainingLevel
   timestamp: Date
   questionType?: "oral" | "scenario"
@@ -299,8 +302,8 @@ function FlightQAInterface() {
 
         // Then fetch full profile from database in background to get subscription tier
         const fetchWithTimeout = async () => {
-          const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error("Profile fetch timeout")), 5000),
+          const timeoutPromise = new Promise(
+            (_, reject) => setTimeout(() => reject(new Error("Profile fetch timeout")), 15000), // Increased timeout
           )
 
           const fetchPromise = (async () => {
@@ -668,6 +671,8 @@ function FlightQAInterface() {
         level: selectedLevel,
         timestamp: new Date(),
         questionType: type,
+        imageUrl: data.imageUrl, // Added from API response
+        imageCaption: data.imageCaption, // Added from API response
       }
 
       setCheckrideMessages([question])
@@ -1723,6 +1728,22 @@ function FlightQAInterface() {
                         )}
 
                         <p className="text-foreground leading-relaxed whitespace-pre-wrap">{message.content}</p>
+
+                        {message.imageUrl && (
+                          <div className="mt-4 rounded-lg overflow-hidden border border-border">
+                            <img
+                              src={message.imageUrl || "/placeholder.svg"}
+                              alt={message.imageCaption || "Question reference image"}
+                              className="w-full h-auto"
+                            />
+                            {message.imageCaption && (
+                              <p className="text-xs text-muted-foreground p-2 bg-muted/50 text-center">
+                                {message.imageCaption}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {/* </CHANGE> */}
 
                         {message.hint && message.type === "follow-up" && (
                           <div className="mt-3">

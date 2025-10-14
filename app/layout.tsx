@@ -6,6 +6,7 @@ import { Suspense } from "react"
 import { GlobalNavigation } from "@/components/global-navigation"
 import { ThemeProvider } from "@/components/theme-provider"
 import { AuthProvider } from "@/lib/auth-context"
+import Script from "next/script"
 import "./globals.css"
 
 const inter = Inter({
@@ -131,6 +132,15 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <Script src="https://www.googletagmanager.com/gtag/js?id=AW-17629968796" strategy="afterInteractive" />
+      <Script id="google-analytics" strategy="afterInteractive">
+        {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'AW-17629968796');
+        `}
+      </Script>
       <body className={`font-sans ${inter.variable} ${jetbrainsMono.variable}`}>
         <ThemeProvider>
           <AuthProvider>
