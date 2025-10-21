@@ -6,7 +6,6 @@ export async function GET(request: NextRequest) {
   const code = requestUrl.searchParams.get("code")
   const token_hash = requestUrl.searchParams.get("token_hash")
   const type = requestUrl.searchParams.get("type")
-  const next = requestUrl.searchParams.get("next") || "/"
 
   console.log("[v0] Auth callback received:", { code: !!code, token_hash: !!token_hash, type })
 
@@ -25,7 +24,8 @@ export async function GET(request: NextRequest) {
     }
 
     console.log("[v0] Email verified successfully via code exchange")
-    return NextResponse.redirect(new URL("/?verified=true", requestUrl.origin))
+    // Redirect to login page with success message instead of home page
+    return NextResponse.redirect(new URL("/login?verified=true", requestUrl.origin))
   }
 
   if (token_hash && type) {
@@ -46,7 +46,8 @@ export async function GET(request: NextRequest) {
     }
 
     console.log("[v0] Email verified successfully via token")
-    return NextResponse.redirect(new URL("/?verified=true", requestUrl.origin))
+    // Redirect to login page with success message instead of home page
+    return NextResponse.redirect(new URL("/login?verified=true", requestUrl.origin))
   }
 
   console.error("[v0] No verification code or token provided")
