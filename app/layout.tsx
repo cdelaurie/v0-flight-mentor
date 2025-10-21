@@ -132,12 +132,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <Script src="https://www.googletagmanager.com/gtag/js?id=AW-17629968796" strategy="afterInteractive" />
+      <Script src="https://www.googletagmanager.com/gtag/js?id=G-C5C54W29HB" strategy="afterInteractive" />
       <Script id="google-analytics" strategy="afterInteractive">
         {`
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           gtag('js', new Date());
+          gtag('config', 'G-C5C54W29HB');
           gtag('config', 'AW-17629968796');
         `}
       </Script>
