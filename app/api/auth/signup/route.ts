@@ -14,9 +14,8 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient()
 
-    console.log("[v0] Creating user with regular signup flow...")
+    console.log("[v0] Creating user with email verification enabled...")
 
-    // Use regular signup which is more stable than admin.createUser
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
@@ -78,7 +77,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: true,
-          message: "Account created! Please sign in to continue.",
+          message: "Account created! Please check your email to verify your account.",
           warning: "Profile setup incomplete - will be completed on first sign in",
         },
         { status: 200 },
@@ -89,7 +88,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "Account created! Please sign in to continue.",
+      message: "Account created! Please check your email to verify your account before signing in.",
     })
   } catch (error: any) {
     console.error("[v0] Signup error:", error)

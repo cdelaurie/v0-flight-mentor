@@ -164,7 +164,7 @@ function FlightQAInterface() {
 
   const [trialQuestionsUsed, setTrialQuestionsUsed] = useState(0)
   const [showTrialLimitModal, setShowTrialLimitModal] = useState(false)
-  const TRIAL_QUESTION_LIMIT = 3
+  const TRIAL_QUESTION_LIMIT = 5
 
   const supabase = createClient()
   const { toast } = useToast()
