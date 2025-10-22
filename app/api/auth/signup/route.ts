@@ -89,6 +89,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: "Account created! Please check your email to verify your account before signing in.",
+      emailNote: authData.user?.email_confirmed_at
+        ? "Email already confirmed"
+        : "Verification email sent - check your spam folder if you don't see it",
     })
   } catch (error: any) {
     console.error("[v0] Signup error:", error)

@@ -81,18 +81,36 @@ export default function ProfilePage() {
       } = await supabase.auth.getUser()
 
       if (user) {
-        const { data: profile } = await supabase
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Query timeout")), 5000))
+
+        const queryPromise = supabase
           .from("profiles")
           .select("first_name, last_name, email, phone, home_airport, training_level")
           .eq("id", user.id)
           .single()
 
-        if (profile) {
+        const { data: profile, error } = (await Promise.race([queryPromise, timeoutPromise])) as any
+
+        if (error && error.code === "PGRST116") {
+          console.log("[v0] Profile not found, creating...")
+          const { error: createError } = await supabase.from("profiles").insert({
+            id: user.id,
+            email: user.email || "",
+            first_name: "",
+            last_name: "",
+            subscription_tier: "free",
+            training_level: "student",
+          })
+
+          if (createError) {
+            console.error("[v0] Error creating profile:", createError)
+          }
+        } else if (profile) {
           setFormData((prev) => ({
             ...prev,
             first_name: profile.first_name || "",
             last_name: profile.last_name || "",
-            email: profile.email || "",
+            email: profile.email || user.email || "",
             phone: profile.phone || "",
             home_airport: profile.home_airport || "",
             training_level: profile.training_level || "",
@@ -108,15 +126,21 @@ export default function ProfilePage() {
     try {
       const supabase = createClient()
 
-      const [aircraftRes, airportsRes] = await Promise.all([
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Query timeout")), 5000))
+
+      const queriesPromise = Promise.all([
         supabase.from("aircraft").select("id, make_model, aircraft_type").order("make_model"),
         supabase.from("airports").select("id, icao_code, airport_name, city, state").order("icao_code"),
       ])
 
-      if (aircraftRes.data) setAircraft(aircraftRes.data)
-      if (airportsRes.data) setAirports(airportsRes.data)
+      const [aircraftRes, airportsRes] = (await Promise.race([queriesPromise, timeoutPromise])) as any
+
+      if (aircraftRes?.data) setAircraft(aircraftRes.data)
+      if (airportsRes?.data) setAirports(airportsRes.data)
     } catch (error) {
       console.error("[v0] Error loading aircraft/airports:", error)
+      setAircraft([])
+      setAirports([])
     }
   }
 
@@ -128,14 +152,21 @@ export default function ProfilePage() {
       } = await supabase.auth.getUser()
 
       if (user) {
-        const { data: profile } = await supabase.from("profiles").select("subscription_tier").eq("id", user.id).single()
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Query timeout")), 5000))
+
+        const queryPromise = supabase.from("profiles").select("subscription_tier").eq("id", user.id).single()
+
+        const { data: profile } = (await Promise.race([queryPromise, timeoutPromise])) as any
 
         if (profile) {
           setSubscriptionTier(profile.subscription_tier || "free")
+        } else {
+          setSubscriptionTier("free")
         }
       }
     } catch (error) {
-      console.error("Error loading subscription tier:", error)
+      console.error("[v0] Error loading subscription tier:", error)
+      setSubscriptionTier("free")
     }
   }
 
