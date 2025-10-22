@@ -138,8 +138,14 @@ export default function RootLayout({
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
           gtag('js', new Date());
-          gtag('config', 'G-C5C54W29HB');
+          gtag('config', 'G-C5C54W29HB', {
+            send_page_view: true,
+            debug_mode: true
+          });
           gtag('config', 'AW-17629968796');
+          console.log('[v0] Google Analytics scripts loaded');
+          console.log('[v0] GA Measurement ID: G-C5C54W29HB');
+          console.log('[v0] Google Ads ID: AW-17629968796');
         `}
       </Script>
       <body className={`font-sans ${inter.variable} ${jetbrainsMono.variable}`}>

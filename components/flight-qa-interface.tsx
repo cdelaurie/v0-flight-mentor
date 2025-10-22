@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
 import { createClient } from "@/lib/supabase/client"
+import { trackSignup, trackLogin, trackQuestionAsked } from "@/lib/analytics"
 import {
   Plane,
   MessageSquare,
@@ -442,6 +443,9 @@ function FlightQAInterface() {
           throw new Error(result.error || "Failed to create account")
         }
 
+        console.log("[v0] Tracking signup event in analytics")
+        trackSignup(result.userId || "new_user", email)
+
         setAuthError("✅ " + result.message)
         setTimeout(() => {
           setShowAuthModal(false)
@@ -477,6 +481,10 @@ function FlightQAInterface() {
         }
 
         console.log("[v0] Sign in successful, user:", data.user.email)
+
+        console.log("[v0] Tracking login event in analytics")
+        trackLogin(data.user.id, data.user.email || "")
+
         // Don't close modal here - let onAuthStateChange handle it
         console.log("[v0] Waiting for auth state change to close modal...")
       }
@@ -518,8 +526,10 @@ function FlightQAInterface() {
     }
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) {
+      e.preventDefault()
+    }
 
     if (!profile) {
       if (trialQuestionsUsed >= TRIAL_QUESTION_LIMIT) {
@@ -551,6 +561,11 @@ function FlightQAInterface() {
     }
 
     try {
+      setIsLoading(true)
+      trackQuestionAsked(selectedLevel, profile?.id, !profile || profile.subscription_tier === "free")
+
+      console.log("[v0] Submitting question:", question)
+
       const response = await fetch("/api/flight-qa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

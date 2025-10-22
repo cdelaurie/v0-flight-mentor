@@ -86,6 +86,9 @@ export async function POST(request: NextRequest) {
 
     console.log("[v0] Profile created/updated successfully")
 
+    // Note: Client-side tracking will be handled in the frontend
+    console.log("[v0] User signup completed - analytics will be tracked client-side")
+
     return NextResponse.json({
       success: true,
       message: "Account created! Please check your email to verify your account before signing in.",
