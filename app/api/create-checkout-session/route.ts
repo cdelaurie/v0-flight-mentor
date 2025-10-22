@@ -98,6 +98,9 @@ export async function POST(request: NextRequest) {
           planName,
           billingCycle,
         },
+        ...(planName.toLowerCase() === "pro" && {
+          trial_period_days: 30,
+        }),
       },
     }
 

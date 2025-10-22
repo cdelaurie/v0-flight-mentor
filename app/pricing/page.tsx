@@ -66,6 +66,7 @@ export default function PricingPage() {
       limitations: [],
       cta: "Go Pro",
       popular: true,
+      trial: "First month free",
       stripePrice: {
         monthly: process.env.NEXT_PUBLIC_Pro_M || "price_pro_monthly",
         yearly: process.env.NEXT_PUBLIC_Pro_Y || "price_pro_yearly",
@@ -242,6 +243,11 @@ export default function PricingPage() {
                 </div>
 
                 <div className="space-y-2">
+                  {"trial" in plan && (
+                    <Badge variant="secondary" className="mb-2">
+                      {plan.trial}
+                    </Badge>
+                  )}
                   <div className="flex items-baseline justify-center space-x-1">
                     <span className="text-4xl font-bold text-foreground">${plan.price[billingCycle]}</span>
                     {plan.price[billingCycle] > 0 && (
@@ -377,7 +383,7 @@ export default function PricingPage() {
             <div className="text-left space-y-2">
               <h3 className="font-semibold">Is there a free trial?</h3>
               <p className="text-sm text-muted-foreground">
-                Our Free plan gives you access to basic features. Premium and Pro plans offer 7-day free trials.
+                Our Free plan gives you access to basic features. Pro plan includes the first month free!
               </p>
             </div>
             <div className="text-left space-y-2">

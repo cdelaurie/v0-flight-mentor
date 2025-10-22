@@ -1,33 +1,42 @@
 "use client"
 
+import { CardContent } from "@/components/ui/card"
+
+import { CardDescription } from "@/components/ui/card"
+
+import { CardTitle } from "@/components/ui/card"
+
+import { CardHeader } from "@/components/ui/card"
+
 import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
+import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import { useToast } from "@/hooks/use-toast"
-import { createClient } from "@/lib/supabase/client"
-import { trackSignup, trackLogin, trackQuestionAsked } from "@/lib/analytics"
 import {
-  Plane,
-  MessageSquare,
-  FileCheck,
-  Radio,
   Send,
-  Loader2,
-  X,
+  Plane,
+  Radio,
+  BookOpen,
+  MessageSquare,
+  Sparkles,
+  Crown,
+  UserIcon,
   LogOut,
   LogIn,
-  Crown,
-  Sparkles,
-  UserIcon,
-  BookOpen,
+  X,
+  Gift,
+  FileCheck,
+  Loader2,
   ArrowDown,
   UserPlus,
 } from "lucide-react"
+import { useToast } from "@/hooks/use-toast"
+import { createClient } from "@/lib/supabase/client"
+import { trackSignup, trackLogin, trackQuestionAsked } from "@/lib/analytics"
 
 const withTimeout = <T,>(promise: Promise<T>, timeoutMs = 5000): Promise<T> => {
   return Promise.race([
@@ -166,6 +175,8 @@ function FlightQAInterface() {
   const [trialQuestionsUsed, setTrialQuestionsUsed] = useState(0)
   const [showTrialLimitModal, setShowTrialLimitModal] = useState(false)
   const TRIAL_QUESTION_LIMIT = 5
+
+  const [showPromotion, setShowPromotion] = useState(false)
 
   const supabase = createClient()
   const { toast } = useToast()
@@ -408,6 +419,36 @@ function FlightQAInterface() {
       setCurrentMode(mode)
     }
   }, [])
+
+  // Check if promotion should be shown
+  useEffect(() => {
+    const dismissed = localStorage.getItem("proPromotion_dismissed")
+    if (!dismissed) {
+      setShowPromotion(true)
+    }
+  }, [])
+
+  const handleDismissPromotion = () => {
+    setShowPromotion(false)
+    localStorage.setItem("proPromotion_dismissed", "true")
+  }
+
+  // Determine if user should see the promotion
+  const shouldShowPromotion = () => {
+    if (!showPromotion) return false
+
+    // Show to non-signed-in users
+    if (!profile) return true
+
+    // Show to free tier users
+    if (profile.subscription_tier === "free") return true
+
+    // Show to basic/premium tier users
+    if (profile.subscription_tier === "premium") return true
+
+    // Don't show to pro or elite users
+    return false
+  }
 
   const handleAuth = async (e: React.FormEvent) => {
     if (e) {
@@ -2457,40 +2498,91 @@ function FlightQAInterface() {
   )
 
   return (
-    <div className="flex flex-col h-screen max-w-5xl mx-auto p-2 md:p-4 bg-gradient-to-br from-background via-background to-primary/5">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4 md:mb-6 p-3 md:p-4 bg-card/50 rounded-xl border glass-effect animate-fade-in">
-        <div className="flex items-center gap-2 md:gap-3 ml-12 sm:ml-0">
-          <div className="flex items-center justify-center w-8 h-8 md:w-10 md:h-10 bg-gradient-to-br from-primary to-secondary rounded-xl shadow-lg flex-shrink-0">
-            <Plane className="w-4 h-4 md:w-5 md:h-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-base md:text-xl font-bold text-foreground">FlightMentor</h1>
-            <p className="text-[10px] md:text-xs text-muted-foreground">Professional Aviation Training</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 md:gap-3 w-full sm:w-auto">
-          {!profile && trialQuestionsUsed < TRIAL_QUESTION_LIMIT && (
-            <div className="flex items-center gap-1.5 md:gap-2 px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-secondary/20 to-primary/20 rounded-full border border-primary/30 shadow-sm flex-1 sm:flex-initial justify-center">
-              <MessageSquare className="w-3 h-3 md:w-4 md:h-4 text-primary flex-shrink-0" />
-              <span className="text-xs md:text-sm font-semibold text-foreground whitespace-nowrap">
-                {TRIAL_QUESTION_LIMIT - trialQuestionsUsed} Free Left
-              </span>
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
+      {/* Header */}
+      <div className="max-w-6xl mx-auto pt-16 px-2 pb-2 md:p-4">
+        <Card className="mb-4 md:mb-6 p-3 md:p-4 glass-effect border-primary/20 shadow-lg">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 md:gap-3 ml-12 sm:ml-0">
+              <div className="flex items-center justify-center w-8 h-8 md:w-10 md:h-10 bg-gradient-to-br from-primary to-secondary rounded-xl shadow-lg flex-shrink-0">
+                <Plane className="w-4 h-4 md:w-5 md:h-5 text-white" />
+              </div>
+              <div>
+                <h1 className="text-base md:text-xl font-bold text-foreground">FlightMentor</h1>
+                <p className="text-[10px] md:text-xs text-muted-foreground">Professional Aviation Training</p>
+              </div>
             </div>
-          )}
-          {!profile && trialQuestionsUsed >= TRIAL_QUESTION_LIMIT && (
+
+            <div className="flex items-center gap-2 md:gap-3 w-full sm:w-auto">
+              {!profile && trialQuestionsUsed < TRIAL_QUESTION_LIMIT && (
+                <div className="flex items-center gap-1.5 md:gap-2 px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-secondary/20 to-primary/20 rounded-full border border-primary/30 shadow-sm flex-1 sm:flex-initial justify-center">
+                  <MessageSquare className="w-3 h-3 md:w-4 md:h-4 text-primary flex-shrink-0" />
+                  <span className="text-xs md:text-sm font-semibold text-foreground whitespace-nowrap">
+                    {TRIAL_QUESTION_LIMIT - trialQuestionsUsed} Free Left
+                  </span>
+                </div>
+              )}
+              {!profile && trialQuestionsUsed >= TRIAL_QUESTION_LIMIT && (
+                <button
+                  onClick={() => router.push("/create-account")}
+                  className="flex items-center gap-1.5 md:gap-2 px-2 md:px-4 py-1.5 md:py-2 bg-orange-100 rounded-full border border-orange-300 hover:bg-orange-200 transition-colors cursor-pointer flex-1 sm:flex-initial justify-center"
+                >
+                  <MessageSquare className="w-3 h-3 md:w-4 md:h-4 text-orange-600 flex-shrink-0" />
+                  <span className="text-xs md:text-sm font-semibold text-orange-800 whitespace-nowrap">
+                    Sign Up Free
+                  </span>
+                </button>
+              )}
+              {renderUserMenu()}
+            </div>
+          </div>
+        </Card>
+
+        {shouldShowPromotion() && (
+          <Card className="mb-4 md:mb-6 p-3 md:p-4 glass-effect border-primary/30 shadow-lg bg-gradient-to-r from-primary/10 via-primary/5 to-primary/10 relative overflow-hidden">
             <button
-              onClick={() => router.push("/create-account")}
-              className="flex items-center gap-1.5 md:gap-2 px-2 md:px-4 py-1.5 md:py-2 bg-orange-100 rounded-full border border-orange-300 hover:bg-orange-200 transition-colors cursor-pointer flex-1 sm:flex-initial justify-center"
+              onClick={handleDismissPromotion}
+              className="absolute top-2 right-2 p-1 hover:bg-primary/10 rounded-full transition-colors"
+              aria-label="Dismiss promotion"
             >
-              <MessageSquare className="w-3 h-3 md:w-4 md:h-4 text-orange-600 flex-shrink-0" />
-              <span className="text-xs md:text-sm font-semibold text-orange-800 whitespace-nowrap">Sign Up Free</span>
+              <X className="w-4 h-4 text-muted-foreground" />
             </button>
-          )}
-          {renderUserMenu()}
-        </div>
+
+            <div className="flex items-start gap-3 pr-8">
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                <Gift className="w-5 h-5 text-primary" />
+              </div>
+
+              <div className="flex-1 space-y-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-semibold text-foreground text-sm md:text-base">
+                    Limited Time Offer: First Month Free!
+                  </h3>
+                  <Badge variant="secondary" className="bg-primary/20 text-primary border-primary/30 text-xs">
+                    Pro Plan
+                  </Badge>
+                </div>
+
+                <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
+                  Upgrade to Pro and get your first month completely free. Enjoy 15 daily hints, unlimited questions,
+                  and advanced checkride practice.
+                </p>
+
+                <Button
+                  onClick={() => (window.location.href = "/pricing")}
+                  size="sm"
+                  className="mt-2 gap-2 h-8 text-xs md:text-sm"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Claim Free Month
+                </Button>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        <div className="flex-1 min-h-0">{renderCurrentMode()}</div>
       </div>
-      <div className="flex-1 min-h-0">{renderCurrentMode()}</div>
       {showAuthModal && renderAuthModal()}
       {showLimitModal && renderLimitModal()}
       {showUpgradeModal && renderUpgradeModal()}
