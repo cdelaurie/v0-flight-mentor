@@ -1474,9 +1474,9 @@ function FlightQAInterface() {
                 <CardContent className="p-3 md:p-4">
                   <div className="flex items-start gap-2 md:gap-3">
                     <div
-                      className={`flex items-center justify-center w-7 h-7 md:w-8 md:h-8 rounded-full flex-shrink-0 ${
+                      className={`flex items-center justify-center w-7 h-7 md:w-8 md:h-8 rounded-full ${
                         message.type === "question" ? "bg-secondary" : "bg-primary"
-                      }`}
+                      } flex-shrink-0`}
                     >
                       {message.type === "question" ? (
                         <span className="text-secondary-foreground text-xs md:text-sm font-bold">Q</span>
@@ -2444,7 +2444,7 @@ function FlightQAInterface() {
   return (
     <div className="flex flex-col h-screen max-w-5xl mx-auto p-2 md:p-4 bg-gradient-to-br from-background via-background to-primary/5">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4 md:mb-6 p-3 md:p-4 bg-card/50 rounded-xl border glass-effect animate-fade-in">
-        <div className="flex items-center gap-2 md:gap-3">
+        <div className="flex items-center gap-2 md:gap-3 ml-12 sm:ml-0">
           <div className="flex items-center justify-center w-8 h-8 md:w-10 md:h-10 bg-gradient-to-br from-primary to-secondary rounded-xl shadow-lg flex-shrink-0">
             <Plane className="w-4 h-4 md:w-5 md:h-5 text-white" />
           </div>
