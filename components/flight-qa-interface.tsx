@@ -1366,6 +1366,16 @@ function FlightQAInterface() {
             </div>
           )}
 
+          {authMode === "signup" && (
+            <div className="text-xs bg-muted/30 border border-border p-2 md:p-3 rounded-lg">
+              <p className="font-medium mb-1">📧 Check your email after signup</p>
+              <p className="text-muted-foreground">
+                Verification emails may arrive in your spam/junk folder. Please check there if you don't see it in your
+                inbox.
+              </p>
+            </div>
+          )}
+
           <Button
             type="submit"
             className="w-full h-10 md:h-12 text-sm md:text-base font-semibold"

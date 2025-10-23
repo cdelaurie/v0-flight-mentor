@@ -165,6 +165,14 @@ export default function CreateAccountPage() {
                 </div>
               )}
 
+              <div className="p-3 text-sm text-muted-foreground bg-muted/30 rounded-md border border-border">
+                <p className="font-medium mb-1">📧 Email Verification Required</p>
+                <p className="text-xs">
+                  After signing up, please check your email (including spam/junk folder) for a verification link to
+                  activate your account.
+                </p>
+              </div>
+
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? "Creating Account..." : "Create Account"}
               </Button>

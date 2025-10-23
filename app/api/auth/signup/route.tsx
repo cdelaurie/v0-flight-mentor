@@ -1,16 +1,42 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
+import { authRateLimit, getClientIdentifier, checkRateLimit } from "@/lib/rate-limit"
+import { validateSignupData } from "@/lib/validation"
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password, firstName, lastName, phone } = await request.json()
+    const identifier = getClientIdentifier(request)
+    const rateLimitResult = await checkRateLimit(authRateLimit, identifier)
+
+    if (rateLimitResult && !rateLimitResult.success) {
+      return NextResponse.json(
+        {
+          error: "Too many signup attempts. Please try again later.",
+          retryAfter: Math.ceil((rateLimitResult.reset - Date.now()) / 1000),
+        },
+        {
+          status: 429,
+          headers: {
+            "X-RateLimit-Limit": rateLimitResult.limit.toString(),
+            "X-RateLimit-Remaining": rateLimitResult.remaining.toString(),
+            "X-RateLimit-Reset": rateLimitResult.reset.toString(),
+          },
+        },
+      )
+    }
+    // </CHANGE>
+
+    const body = await request.json()
+
+    const validationResult = validateSignupData(body)
+    if (!validationResult.isValid) {
+      return NextResponse.json({ error: "Validation failed", details: validationResult.errors }, { status: 400 })
+    }
+
+    const { email, password, firstName, lastName, phone } = validationResult.sanitized
+    // </CHANGE>
 
     console.log("[v0] Signup attempt for:", email)
-
-    // Validate required fields
-    if (!email || !password || !firstName || !lastName) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
-    }
 
     const supabase = await createClient()
 
