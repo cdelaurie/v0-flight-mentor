@@ -16,11 +16,18 @@ export async function POST(request: NextRequest) {
 
     console.log("[v0] Creating user with email verification enabled...")
 
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000")
+      .replace(/\/?\*+\/?$/, "") // Remove trailing /** or ** or /*
+      .replace(/\/$/, "") // Remove trailing slash
+
+    const redirectUrl = `${siteUrl}/auth/callback`
+    console.log("[v0] Email redirect URL:", redirectUrl)
+
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/auth/callback`,
+        emailRedirectTo: redirectUrl,
         data: {
           first_name: firstName,
           last_name: lastName,
