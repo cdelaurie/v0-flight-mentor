@@ -19,22 +19,26 @@ export function createClient() {
   }
 
   supabaseClient = createBrowserClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      storage: typeof window !== "undefined" ? window.localStorage : undefined,
-      storageKey: "sb-auth-token",
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: true,
-      flowType: "pkce",
-    },
     cookies: {
-      name: "sb-auth-token",
-      domain: typeof window !== "undefined" ? window.location.hostname : undefined,
-      path: "/",
-      sameSite: "lax",
+      getAll() {
+        return document.cookie.split("; ").map((cookie) => {
+          const [name, ...rest] = cookie.split("=")
+          return { name, value: rest.join("=") }
+        })
+      },
+      setAll(cookies) {
+        cookies.forEach(({ name, value, options }) => {
+          let cookie = `${name}=${value}`
+          if (options?.maxAge) cookie += `; max-age=${options.maxAge}`
+          if (options?.path) cookie += `; path=${options.path}`
+          if (options?.domain) cookie += `; domain=${options.domain}`
+          if (options?.sameSite) cookie += `; samesite=${options.sameSite}`
+          if (options?.secure) cookie += "; secure"
+          document.cookie = cookie
+        })
+      },
     },
   })
-  // </CHANGE>
 
   return supabaseClient
 }
