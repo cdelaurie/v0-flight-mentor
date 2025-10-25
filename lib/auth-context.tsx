@@ -27,7 +27,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 const PROFILE_CACHE_KEY = "flightmentor_profile_cache"
-const SESSION_STORAGE_KEY = "flightmentor_session_backup"
+const SESSION_STORAGE_KEY = "sb-auth-token-backup"
 
 function getCachedProfile(): UserProfile | null {
   if (typeof window === "undefined") return null
@@ -71,13 +71,13 @@ function isPreviewEnvironment(): boolean {
 }
 
 function backupSession(session: Session | null) {
-  if (typeof window === "undefined" || !isPreviewEnvironment()) return
+  if (typeof window === "undefined") return
   try {
     if (session) {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
-      console.log("[v0] Session backed up to sessionStorage")
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
+      console.log("[v0] Session backed up to localStorage")
     } else {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY)
+      localStorage.removeItem(SESSION_STORAGE_KEY)
     }
   } catch (err) {
     console.error("[v0] Error backing up session:", err)
@@ -85,12 +85,12 @@ function backupSession(session: Session | null) {
 }
 
 function restoreSession(): Session | null {
-  if (typeof window === "undefined" || !isPreviewEnvironment()) return null
+  if (typeof window === "undefined") return null
   try {
-    const stored = sessionStorage.getItem(SESSION_STORAGE_KEY)
+    const stored = localStorage.getItem(SESSION_STORAGE_KEY)
     if (stored) {
       const session = JSON.parse(stored)
-      console.log("[v0] Session restored from sessionStorage")
+      console.log("[v0] Session restored from localStorage")
       return session
     }
   } catch (err) {
@@ -154,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const initAuth = async () => {
       const backedUpSession = restoreSession()
 
-      if (backedUpSession && isPreviewEnvironment()) {
+      if (backedUpSession) {
         console.log("[v0] Attempting to restore session from backup")
         const { error } = await supabase.auth.setSession({
           access_token: backedUpSession.access_token,
@@ -169,6 +169,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return
         } else {
           console.log("[v0] Failed to restore session:", error)
+          // Clear invalid backup
+          localStorage.removeItem(SESSION_STORAGE_KEY)
         }
       }
 
@@ -201,6 +203,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(null)
         setCachedProfile(null)
         backupSession(null)
+      } else if (event === "TOKEN_REFRESHED" && session) {
+        backupSession(session)
       }
     })
 

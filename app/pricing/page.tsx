@@ -170,111 +170,116 @@ export default function PricingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4">
-      <div className="max-w-7xl mx-auto space-y-12">
-        {/* Header */}
-        <div className="text-center space-y-6">
-          <div className="flex items-center justify-center w-20 h-20 bg-gradient-to-br from-primary to-secondary rounded-2xl shadow-lg mx-auto">
-            <Star className="w-10 h-10 text-white" />
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5 p-4 md:p-8">
+      <div className="max-w-7xl mx-auto space-y-16">
+        <div className="text-center space-y-6 animate-soar">
+          <div className="flex items-center justify-center w-20 h-20 md:w-24 md:h-24 bg-gradient-to-br from-primary to-secondary rounded-3xl shadow-2xl mx-auto hover-lift">
+            <Star className="w-10 h-10 md:w-12 md:h-12 text-white" />
           </div>
           <div className="space-y-4">
-            <h1 className="text-5xl font-bold text-foreground">Choose Your Flight Path</h1>
-            <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
+            <h1 className="text-4xl md:text-6xl font-bold text-foreground tracking-tight">Choose Your Flight Path</h1>
+            <p className="text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
               Accelerate your aviation training with AI-powered mentorship, personalized practice sessions, and
               comprehensive checkride preparation.
             </p>
           </div>
         </div>
 
-        {/* Billing Toggle */}
-        <div className="flex items-center justify-center space-x-4 border-2 border-primary/30 rounded-full px-6 py-3 bg-white shadow-sm w-fit mx-auto">
+        <div className="flex items-center justify-center space-x-4 border-2 border-primary/20 rounded-full px-8 py-4 bg-white/90 backdrop-blur-sm shadow-lg w-fit mx-auto hover-lift">
           <span
-            className={`text-sm font-medium ${billingCycle === "monthly" ? "text-foreground" : "text-muted-foreground"}`}
+            className={`text-sm md:text-base font-semibold transition-colors ${billingCycle === "monthly" ? "text-foreground" : "text-muted-foreground"}`}
           >
             Monthly
           </span>
           <button
             onClick={() => setBillingCycle(billingCycle === "monthly" ? "yearly" : "monthly")}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors border-2 ${
-              billingCycle === "yearly" ? "bg-primary border-primary" : "bg-muted border-primary/30"
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-all duration-300 border-2 ${
+              billingCycle === "yearly" ? "bg-primary border-primary shadow-lg" : "bg-muted border-primary/30"
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${
+              className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform duration-300 shadow-md ${
                 billingCycle === "yearly" ? "translate-x-6" : "translate-x-1"
               }`}
             />
           </button>
           <span
-            className={`text-sm font-medium ${billingCycle === "yearly" ? "text-foreground" : "text-muted-foreground"}`}
+            className={`text-sm md:text-base font-semibold transition-colors ${billingCycle === "yearly" ? "text-foreground" : "text-muted-foreground"}`}
           >
             Yearly
           </span>
           {billingCycle === "yearly" && (
-            <Badge variant="secondary" className="ml-2">
+            <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-primary/30 font-semibold">
               Save 17%
             </Badge>
           )}
         </div>
 
-        {/* Pricing Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 animate-fade-in">
           {plans.map((plan, index) => (
             <Card
               key={plan.name}
-              className={`relative transition-all duration-300 hover:shadow-xl ${
-                plan.popular ? "ring-2 ring-primary shadow-lg scale-105" : "hover:shadow-lg"
+              className={`relative transition-all duration-300 hover-lift glass-effect ${
+                plan.popular ? "ring-2 ring-primary shadow-2xl scale-105 md:scale-110" : "shadow-lg"
               }`}
             >
               {plan.popular && (
                 <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                  <Badge className="bg-primary text-primary-foreground px-4 py-1">Most Popular</Badge>
+                  <Badge className="bg-gradient-to-r from-primary to-secondary text-white px-6 py-1.5 text-sm font-semibold shadow-lg">
+                    Most Popular
+                  </Badge>
                 </div>
               )}
 
-              <CardHeader className="text-center space-y-4">
-                <div className={`flex items-center justify-center w-16 h-16 ${plan.bgColor} rounded-xl mx-auto`}>
-                  <plan.icon className={`w-8 h-8 ${plan.color}`} />
+              <CardHeader className="text-center space-y-6 pt-8">
+                <div
+                  className={`flex items-center justify-center w-16 h-16 md:w-20 md:h-20 ${plan.bgColor} rounded-2xl mx-auto shadow-lg hover-lift`}
+                >
+                  <plan.icon className={`w-8 h-8 md:w-10 md:h-10 ${plan.color}`} />
                 </div>
 
                 <div>
-                  <CardTitle className="text-2xl font-bold">{plan.name}</CardTitle>
-                  <CardDescription className="mt-2">{plan.description}</CardDescription>
+                  <CardTitle className="text-2xl md:text-3xl font-bold tracking-tight">{plan.name}</CardTitle>
+                  <CardDescription className="mt-3 text-sm md:text-base">{plan.description}</CardDescription>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-3">
                   {"trial" in plan && (
-                    <Badge variant="secondary" className="mb-2">
+                    <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/30 font-semibold">
                       {plan.trial}
                     </Badge>
                   )}
-                  <div className="flex items-baseline justify-center space-x-1">
-                    <span className="text-4xl font-bold text-foreground">${plan.price[billingCycle]}</span>
+                  <div className="flex items-baseline justify-center space-x-2">
+                    <span className="text-5xl md:text-6xl font-bold text-foreground tracking-tight">
+                      ${plan.price[billingCycle]}
+                    </span>
                     {plan.price[billingCycle] > 0 && (
-                      <span className="text-muted-foreground">/{billingCycle === "monthly" ? "month" : "year"}</span>
+                      <span className="text-muted-foreground text-base">
+                        /{billingCycle === "monthly" ? "mo" : "yr"}
+                      </span>
                     )}
                   </div>
                   {billingCycle === "yearly" && plan.price.yearly > 0 && (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm text-muted-foreground font-medium">
                       ${(plan.price.yearly / 12).toFixed(2)}/month billed annually
                     </p>
                   )}
                 </div>
               </CardHeader>
 
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-6 pb-8">
                 <Button
                   onClick={() => handleSubscribe(plan)}
                   disabled={loading === plan.name}
-                  className={`w-full h-12 text-base font-semibold ${
+                  className={`w-full h-12 md:h-14 text-base md:text-lg font-semibold shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-1 ${
                     plan.popular || plan.name === "Free"
-                      ? "bg-primary hover:bg-primary/90"
-                      : "bg-secondary hover:bg-secondary/90"
+                      ? "bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary/80"
+                      : "bg-gradient-to-r from-secondary to-secondary/90 hover:from-secondary/90 hover:to-secondary/80"
                   }`}
                 >
                   {loading === plan.name ? (
                     <>
-                      <Zap className="w-4 h-4 mr-2 animate-spin" />
+                      <Zap className="w-5 h-5 mr-2 animate-spin" />
                       Processing...
                     </>
                   ) : (
@@ -282,13 +287,13 @@ export default function PricingPage() {
                   )}
                 </Button>
 
-                <div className="space-y-3">
-                  <h4 className="font-semibold text-sm text-foreground">What's included:</h4>
-                  <ul className="space-y-2">
+                <div className="space-y-4">
+                  <h4 className="font-semibold text-sm md:text-base text-foreground">What's included:</h4>
+                  <ul className="space-y-3">
                     {plan.features.map((feature, featureIndex) => (
                       <li key={featureIndex} className="flex items-start space-x-3">
-                        <Check className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
-                        <span className="text-sm text-muted-foreground">{feature}</span>
+                        <Check className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
+                        <span className="text-sm md:text-base text-muted-foreground leading-relaxed">{feature}</span>
                       </li>
                     ))}
                   </ul>

@@ -21,10 +21,17 @@ export function createClient() {
   supabaseClient = createBrowserClient(supabaseUrl, supabaseAnonKey, {
     auth: {
       storage: typeof window !== "undefined" ? window.localStorage : undefined,
-      storageKey: "supabase.auth.token",
+      storageKey: "sb-auth-token",
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: true,
+      flowType: "pkce",
+    },
+    cookies: {
+      name: "sb-auth-token",
+      domain: typeof window !== "undefined" ? window.location.hostname : undefined,
+      path: "/",
+      sameSite: "lax",
     },
   })
   // </CHANGE>

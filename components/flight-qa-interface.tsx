@@ -18,7 +18,6 @@ import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   Send,
-  Plane,
   Radio,
   BookOpen,
   MessageSquare,
@@ -215,7 +214,7 @@ function FlightQAInterface() {
             .from("profiles")
             .select("*")
             .eq("id", session.user.id)
-            .maybeSingle() // Use maybeSingle() instead of single() to handle missing rows gracefully
+            .maybeSingle()
 
           if (profileData) {
             console.log("[v0] Initial profile loaded:", profileData.email)
@@ -311,14 +310,8 @@ function FlightQAInterface() {
         }
         setProfile(immediateProfile)
         console.log("[v0] Profile set immediately from session, UI should update now")
-
-        // Then fetch full profile from database in background to get subscription tier
-        const fetchWithTimeout = async () => {
-          const timeoutPromise = new Promise(
-            (_, reject) => setTimeout(() => reject(new Error("Profile fetch timeout")), 15000), // Increased timeout
-          )
-
-          const fetchPromise = (async () => {
+        ;(async () => {
+          try {
             console.log("[v0] Fetching full profile from database...")
             const { data: profileData, error } = await supabase
               .from("profiles")
@@ -326,53 +319,37 @@ function FlightQAInterface() {
               .eq("id", session.user.id)
               .maybeSingle()
 
-            console.log("[v0] Profile fetch result:", {
-              hasData: !!profileData,
-              error: error?.message,
-            })
+            if (profileData) {
+              console.log("[v0] Full profile loaded, updating with database data")
+              setProfile({
+                id: session.user.id,
+                email: session.user.email!,
+                subscription_tier: profileData.subscription_tier || "free",
+                first_name: profileData.first_name || "",
+                last_name: profileData.last_name || "",
+                full_name: profileData.full_name || "",
+                phone: profileData.phone || "",
+                username: profileData.username || "",
+              })
+            } else if (error) {
+              // Profile doesn't exist, try to create it
+              console.log("[v0] Profile not found in database, attempting to create")
+              const { error: insertError } = await supabase.from("profiles").insert({
+                id: session.user.id,
+                email: session.user.email!,
+                subscription_tier: "free",
+              })
 
-            return { profileData, error }
-          })()
-
-          return Promise.race([fetchPromise, timeoutPromise])
-        }
-
-        try {
-          const result = await fetchWithTimeout()
-          const { profileData, error } = result as any
-
-          if (profileData) {
-            console.log("[v0] Full profile loaded, updating with database data")
-            setProfile({
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: profileData.subscription_tier || "free",
-              first_name: profileData.first_name || "",
-              last_name: profileData.last_name || "",
-              full_name: profileData.full_name || "",
-              phone: profileData.phone || "",
-              username: profileData.username || "",
-            })
-          } else if (error) {
-            // Profile doesn't exist, try to create it
-            console.log("[v0] Profile not found in database, attempting to create")
-            const { error: insertError } = await supabase.from("profiles").insert({
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: "free",
-            })
-
-            if (insertError) {
-              console.log("[v0] Profile insert failed:", insertError.message)
-            } else {
-              console.log("[v0] Profile created in database")
+              if (insertError) {
+                console.log("[v0] Profile insert failed:", insertError.message)
+              } else {
+                console.log("[v0] Profile created in database")
+              }
             }
+          } catch (err) {
+            console.log("[v0] Using session-based profile")
           }
-        } catch (err) {
-          console.error("[v0] Profile fetch error or timeout:", err)
-          // Profile is already set from session data, so UI is already updated
-          console.log("[v0] Using session-based profile (fetch failed)")
-        }
+        })()
       } else if (event === "SIGNED_OUT") {
         console.log("[v0] User signed out, clearing profile")
         setProfile(null)
@@ -2508,42 +2485,36 @@ function FlightQAInterface() {
   )
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
-      {/* Header */}
-      <div className="max-w-6xl mx-auto pt-16 px-2 pb-2 md:p-4">
-        <Card className="mb-4 md:mb-6 p-3 md:p-4 glass-effect border-primary/20 shadow-lg">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 md:gap-3 ml-12 sm:ml-0">
-              <div className="flex items-center justify-center w-8 h-8 md:w-10 md:h-10 bg-gradient-to-br from-primary to-secondary rounded-xl shadow-lg flex-shrink-0">
-                <Plane className="w-4 h-4 md:w-5 md:h-5 text-white" />
-              </div>
-              <div>
-                <h1 className="text-base md:text-xl font-bold text-foreground">FlightMentor</h1>
-                <p className="text-[10px] md:text-xs text-muted-foreground">Professional Aviation Training</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 md:gap-3 w-full sm:w-auto">
-              {!profile && trialQuestionsUsed < TRIAL_QUESTION_LIMIT && (
-                <div className="flex items-center gap-1.5 md:gap-2 px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-secondary/20 to-primary/20 rounded-full border border-primary/30 shadow-sm flex-1 sm:flex-initial justify-center">
-                  <MessageSquare className="w-3 h-3 md:w-4 md:h-4 text-primary flex-shrink-0" />
-                  <span className="text-xs md:text-sm font-semibold text-foreground whitespace-nowrap">
-                    {TRIAL_QUESTION_LIMIT - trialQuestionsUsed} Free Left
-                  </span>
+    <div className="flex flex-col h-screen bg-gradient-to-br from-background via-background to-primary/5">
+      <div className="flex flex-col flex-1 min-h-0 p-3 md:p-6 max-w-7xl mx-auto w-full">
+        <Card className="mb-4 md:mb-6 glass-effect border-primary/15 shadow-xl animate-soar">
+          <div className="p-4 md:p-6">
+            <div className="flex items-center justify-between gap-3 md:gap-4">
+              <div className="flex items-center gap-3 md:gap-4">
+                <img
+                  src="/flightmentor-logo.svg"
+                  alt="FlightMentor"
+                  className="w-10 h-10 md:w-12 md:h-12 logo-rounded"
+                />
+                <div>
+                  <h1 className="text-xl md:text-3xl font-bold text-foreground tracking-tight">FlightMentor</h1>
+                  <p className="text-xs md:text-sm text-muted-foreground font-medium">Professional Aviation Training</p>
                 </div>
-              )}
-              {!profile && trialQuestionsUsed >= TRIAL_QUESTION_LIMIT && (
-                <button
-                  onClick={() => router.push("/create-account")}
-                  className="flex items-center gap-1.5 md:gap-2 px-2 md:px-4 py-1.5 md:py-2 bg-orange-100 rounded-full border border-orange-300 hover:bg-orange-200 transition-colors cursor-pointer flex-1 sm:flex-initial justify-center"
-                >
-                  <MessageSquare className="w-3 h-3 md:w-4 md:h-4 text-orange-600 flex-shrink-0" />
-                  <span className="text-xs md:text-sm font-semibold text-orange-800 whitespace-nowrap">
-                    Sign Up Free
-                  </span>
-                </button>
-              )}
-              {renderUserMenu()}
+              </div>
+
+              <div className="flex items-center gap-2 md:gap-3">
+                {!profile && (
+                  <button
+                    onClick={() => router.push("/create-account")}
+                    className="flex items-center gap-2 px-3 md:px-5 py-2 md:py-2.5 bg-gradient-to-r from-primary to-primary/90 hover:from-primary/90 hover:to-primary/80 text-primary-foreground rounded-lg transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 text-xs md:text-sm font-semibold"
+                  >
+                    <MessageSquare className="w-3 h-3 md:w-4 md:h-4" />
+                    <span className="hidden sm:inline">Sign Up Free</span>
+                    <span className="sm:hidden">Sign Up</span>
+                  </button>
+                )}
+                {renderUserMenu()}
+              </div>
             </div>
           </div>
         </Card>
