@@ -77,7 +77,7 @@ export function GlobalNavigation() {
         variant="ghost"
         size="sm"
         onClick={() => setIsMenuOpen(!isMenuOpen)}
-        className="fixed top-[4.5rem] left-4 md:top-4 z-50 p-2 h-10 w-10 hover:bg-primary/10 bg-background/80 backdrop-blur-sm border border-primary/20 transition-all duration-200"
+        className="fixed top-4 left-4 z-50 p-2 h-10 w-10 hover:bg-primary/10 bg-background/80 backdrop-blur-sm border border-primary/20 transition-all duration-200"
       >
         {isMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
       </Button>

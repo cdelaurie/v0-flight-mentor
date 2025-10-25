@@ -21,13 +21,13 @@ export function createClient() {
   supabaseClient = createBrowserClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() {
-        return document.cookie.split("; ").map((cookie) => {
-          const [name, ...rest] = cookie.split("=")
+        return document.cookie.split(";").map((cookie) => {
+          const [name, ...rest] = cookie.trim().split("=")
           return { name, value: rest.join("=") }
         })
       },
-      setAll(cookies) {
-        cookies.forEach(({ name, value, options }) => {
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value, options }) => {
           let cookie = `${name}=${value}`
           if (options?.maxAge) cookie += `; max-age=${options.maxAge}`
           if (options?.path) cookie += `; path=${options.path}`
@@ -38,7 +38,14 @@ export function createClient() {
         })
       },
     },
+    auth: {
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: true,
+      flowType: "pkce",
+    },
   })
+  // </CHANGE>
 
   return supabaseClient
 }
