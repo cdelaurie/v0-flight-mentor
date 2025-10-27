@@ -38,8 +38,19 @@ export function clearAllAuthData() {
   if (typeof window !== "undefined") {
     try {
       localStorage.removeItem("flightmentor_profile_cache")
+      localStorage.removeItem("flightmentor-profile")
       sessionStorage.removeItem("flightmentor_session_backup")
       localStorage.removeItem("supabase.auth.token")
+
+      const keysToRemove: string[] = []
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i)
+        if (key && (key.includes("supabase") || key.includes("flightmentor") || key.includes("sb-"))) {
+          keysToRemove.push(key)
+        }
+      }
+      keysToRemove.forEach((key) => localStorage.removeItem(key))
+
       console.log("[v0] Cleared localStorage and sessionStorage")
     } catch (err) {
       console.error("[v0] Error clearing storage:", err)

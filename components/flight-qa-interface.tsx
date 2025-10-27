@@ -565,16 +565,22 @@ function FlightQAInterface() {
   const handleSignOut = async () => {
     console.log("[v0] Sign out initiated")
     try {
+      setProfile(null)
+
+      clearAllAuthData()
+
       toast({
         title: "Signed out successfully",
         description: "You have been logged out of your account.",
       })
+
       // Call AuthContext's signOut to update React state immediately
       await signOut()
-      setProfile(null)
+
       console.log("[v0] Sign out successful, redirecting")
-      // Redirect after state is updated
-      window.location.replace("/?t=" + Date.now())
+      setTimeout(() => {
+        window.location.replace("/?t=" + Date.now())
+      }, 100)
     } catch (error) {
       console.error("[v0] Sign out error:", error)
       toast({
