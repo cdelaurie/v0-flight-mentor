@@ -73,14 +73,17 @@ export function GlobalNavigation() {
 
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => setIsMenuOpen(!isMenuOpen)}
-        className="fixed top-4 left-4 z-50 p-2 h-10 w-10 hover:bg-primary/10 bg-background/80 backdrop-blur-sm border border-primary/20 transition-all duration-200"
-      >
-        {isMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-      </Button>
+      <div className="fixed top-4 left-4 z-50 flex items-center gap-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          className="p-2 h-10 w-10 hover:bg-primary/10 bg-background/80 backdrop-blur-sm border border-primary/20 transition-all duration-200"
+        >
+          {isMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+        </Button>
+        <h1 className="text-lg font-semibold text-foreground">FlightMentor</h1>
+      </div>
 
       {isMenuOpen && (
         <>
