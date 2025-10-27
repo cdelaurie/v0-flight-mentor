@@ -2503,7 +2503,7 @@ function FlightQAInterface() {
       <div className="max-w-6xl mx-auto pt-16 px-2 pb-2 md:p-4">
         <Card className="mb-4 md:mb-6 p-3 md:p-4 glass-effect border-primary/20 shadow-lg">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 md:gap-3">
+            <div className="hidden sm:flex items-center gap-2 md:gap-3">
               <div className="flex items-center justify-center w-8 h-8 md:w-10 md:h-10 bg-gradient-to-br from-primary to-secondary rounded-xl shadow-lg flex-shrink-0">
                 <Plane className="w-4 h-4 md:w-5 md:h-5 text-white" />
               </div>
