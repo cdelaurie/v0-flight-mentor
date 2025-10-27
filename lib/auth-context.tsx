@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import { createClient } from "@/lib/supabase/client"
+import { createClient, clearAllAuthData } from "@/lib/supabase/client"
 import type { User, Session } from "@supabase/supabase-js"
 
 interface UserProfile {
@@ -224,11 +224,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signOut = async () => {
+    console.log("[v0] Sign out initiated from AuthContext")
+    clearAllAuthData()
     await supabase.auth.signOut()
     setUser(null)
     setProfile(null)
     setCachedProfile(null)
     backupSession(null)
+    console.log("[v0] Sign out complete from AuthContext")
   }
 
   const refreshProfile = async () => {

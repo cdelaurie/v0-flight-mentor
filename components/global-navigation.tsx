@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
-import { createClient } from "@/lib/supabase/client"
+import { createClient, clearAllAuthData } from "@/lib/supabase/client"
 import {
   Menu,
   X,
@@ -52,6 +52,7 @@ export function GlobalNavigation() {
 
     console.log("[v0] Sign out initiated from navigation")
     try {
+      clearAllAuthData()
       await supabase.auth.signOut()
       setIsMenuOpen(false)
       console.log("[v0] Sign out successful, reloading page")
@@ -59,9 +60,8 @@ export function GlobalNavigation() {
         title: "Signed out successfully",
         description: "You have been logged out of your account.",
       })
-      // Reload the page to clear all state and ensure clean sign-in
       setTimeout(() => {
-        window.location.href = "/"
+        window.location.href = "/?t=" + Date.now()
       }, 500)
     } catch (error) {
       console.error("[v0] Sign out error:", error)

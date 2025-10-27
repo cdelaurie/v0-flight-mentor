@@ -188,6 +188,20 @@ function FlightQAInterface() {
   const atcScrollRef = useRef<HTMLDivElement>(null)
   const [showScrollButton, setShowScrollButton] = useState(false)
 
+  // Helper to clear all auth-related local storage and session data
+  const clearAllAuthData = () => {
+    console.log("[v0] Clearing all auth data...")
+    localStorage.removeItem("supabase.auth.token") // Clears session token from localStorage
+    sessionStorage.clear() // Clears session storage if used
+    // Remove any other auth-related keys you might be using
+    Object.keys(localStorage).forEach((key) => {
+      if (key.startsWith("supabase.auth.")) {
+        localStorage.removeItem(key)
+        console.log(`[v0] Removed localStorage item: ${key}`)
+      }
+    })
+  }
+
   // Initial auth check and profile setup
   useEffect(() => {
     const checkAuth = async () => {
@@ -376,6 +390,8 @@ function FlightQAInterface() {
       } else if (event === "SIGNED_OUT") {
         console.log("[v0] User signed out, clearing profile")
         setProfile(null)
+        // Clear local storage and session data on sign out
+        clearAllAuthData()
       }
     })
 
@@ -546,6 +562,7 @@ function FlightQAInterface() {
   const handleSignOut = async () => {
     console.log("[v0] Sign out initiated")
     try {
+      clearAllAuthData()
       await supabase.auth.signOut()
       setProfile(null)
       console.log("[v0] Sign out successful, reloading page")
@@ -553,9 +570,8 @@ function FlightQAInterface() {
         title: "Signed out successfully",
         description: "You have been logged out of your account.",
       })
-      // Reload the page to clear all state and ensure clean sign-in
       setTimeout(() => {
-        window.location.href = "/"
+        window.location.href = "/?t=" + Date.now()
       }, 500)
     } catch (error) {
       console.error("[v0] Sign out error:", error)
