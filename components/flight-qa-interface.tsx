@@ -303,23 +303,15 @@ function FlightQAInterface() {
       console.log("[v0] User ID:", session?.user?.id)
       console.log("[v0] Email confirmed:", session?.user?.email_confirmed_at)
 
-      if (event === "SIGNED_IN" && session?.user) {
-        console.log("[v0] Starting profile fetch for user:", session.user.id)
-        console.log("[v0] Closing auth modal from SIGNED_IN event")
-        setShowAuthModal(false)
-        setIsAuthLoading(false)
-        // Clear form fields
-        setEmail("")
-        setPassword("")
-        setFirstName("")
-        setLastName("")
-        setPhone("")
-        setAuthError("")
+      if (event === "SIGNED_IN" || (event === "INITIAL_SESSION" && session)) {
+        console.log("[v0] User signed in, setting up profile")
+        console.log("[v0] User ID:", session.user.id)
+        console.log("[v0] User email:", session.user.email)
 
-        const immediateProfile = {
+        const immediateProfile: UserProfile = {
           id: session.user.id,
           email: session.user.email!,
-          subscription_tier: "free" as const,
+          subscription_tier: "free",
           first_name: "",
           last_name: "",
           full_name: "",
@@ -329,14 +321,13 @@ function FlightQAInterface() {
         setProfile(immediateProfile)
         console.log("[v0] Profile set immediately from session, UI should update now")
 
-        // Then fetch full profile from database in background to get subscription tier
         const fetchWithTimeout = async () => {
           const timeoutPromise = new Promise(
             (_, reject) => setTimeout(() => reject(new Error("Profile fetch timeout")), 15000), // Increased timeout
           )
 
           const fetchPromise = (async () => {
-            console.log("[v0] Fetching full profile from database...")
+            console.log("[v0] Fetching full profile from database for user:", session.user.id)
             const { data: profileData, error } = await supabase
               .from("profiles")
               .select("*")
@@ -345,7 +336,9 @@ function FlightQAInterface() {
 
             console.log("[v0] Profile fetch result:", {
               hasData: !!profileData,
+              subscriptionTier: profileData?.subscription_tier,
               error: error?.message,
+              fullData: profileData,
             })
 
             return { profileData, error }
@@ -359,8 +352,10 @@ function FlightQAInterface() {
           const { profileData, error } = result as any
 
           if (profileData) {
-            console.log("[v0] Full profile loaded, updating with database data")
-            setProfile({
+            console.log("[v0] Full profile loaded from database")
+            console.log("[v0] Database subscription tier:", profileData.subscription_tier)
+
+            const updatedProfile: UserProfile = {
               id: session.user.id,
               email: session.user.email!,
               subscription_tier: profileData.subscription_tier || "free",
@@ -369,9 +364,13 @@ function FlightQAInterface() {
               full_name: profileData.full_name || "",
               phone: profileData.phone || "",
               username: profileData.username || "",
-            })
+            }
+            setProfile(updatedProfile)
+            console.log(
+              "[v0] Profile updated with database data, new subscription tier:",
+              updatedProfile.subscription_tier,
+            )
           } else if (error) {
-            // Profile doesn't exist, try to create it
             console.log("[v0] Profile not found in database, attempting to create")
             const { error: insertError } = await supabase.from("profiles").insert({
               id: session.user.id,
@@ -382,13 +381,12 @@ function FlightQAInterface() {
             if (insertError) {
               console.log("[v0] Profile insert failed:", insertError.message)
             } else {
-              console.log("[v0] Profile created in database")
+              console.log("[v0] Profile created in database with free tier")
             }
           }
         } catch (err) {
           console.error("[v0] Profile fetch error or timeout:", err)
-          // Profile is already set from session data, so UI is already updated
-          console.log("[v0] Using session-based profile (fetch failed)")
+          console.log("[v0] Using session-based profile with free tier (fetch failed)")
         }
       } else if (event === "SIGNED_OUT") {
         console.log("[v0] User signed out, clearing profile")
