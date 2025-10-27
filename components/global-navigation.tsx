@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
-import { createClient, clearAllAuthData } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/client"
+import { useAuth } from "@/lib/auth-context"
 import {
   Menu,
   X,
@@ -31,6 +32,7 @@ export function GlobalNavigation() {
   const [supabase, setSupabase] = useState<ReturnType<typeof createClient> | null>(null)
   const { toast } = useToast()
   const router = useRouter()
+  const { signOut } = useAuth()
 
   useEffect(() => {
     try {
@@ -43,26 +45,20 @@ export function GlobalNavigation() {
   const handleNavigation = (path: string) => {
     console.log("[v0] Navigating to:", path)
     setIsMenuOpen(false)
-    // Use window.location.href for reliable navigation in production
     window.location.href = path
   }
 
   const handleSignOut = async () => {
-    if (!supabase) return
-
     console.log("[v0] Sign out initiated from navigation")
     try {
-      clearAllAuthData()
-      await supabase.auth.signOut()
       setIsMenuOpen(false)
+      await signOut()
       console.log("[v0] Sign out successful, reloading page")
       toast({
         title: "Signed out successfully",
         description: "You have been logged out of your account.",
       })
-      setTimeout(() => {
-        window.location.href = "/?t=" + Date.now()
-      }, 500)
+      window.location.replace("/?t=" + Date.now())
     } catch (error) {
       console.error("[v0] Sign out error:", error)
       toast({
