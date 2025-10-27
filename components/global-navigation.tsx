@@ -73,7 +73,7 @@ export function GlobalNavigation() {
 
   return (
     <>
-      <div className="fixed top-4 left-4 z-50 flex items-center gap-3">
+      <div className="fixed top-4 left-4 z-50">
         <Button
           variant="ghost"
           size="sm"
@@ -82,7 +82,6 @@ export function GlobalNavigation() {
         >
           {isMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </Button>
-        <h1 className="text-lg font-semibold text-foreground">FlightMentor</h1>
       </div>
 
       {isMenuOpen && (
