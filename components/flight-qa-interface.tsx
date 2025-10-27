@@ -2500,7 +2500,7 @@ function FlightQAInterface() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
       {/* Header */}
-      <div className="max-w-6xl mx-auto pt-16 px-2 pb-2 md:p-4">
+      <div className="max-w-6xl mx-auto pt-4 px-2 pb-2 md:p-4">
         <Card className="mb-4 md:mb-6 p-3 md:p-4 glass-effect border-primary/20 shadow-lg">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 md:gap-3 ml-12 sm:ml-0">
