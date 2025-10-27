@@ -1,42 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
-import { strictRateLimit, getClientIdentifier, checkRateLimit } from "@/lib/rate-limit"
-import { validateContactData } from "@/lib/validation"
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
 export async function POST(request: NextRequest) {
   try {
-    const identifier = getClientIdentifier(request)
-    const rateLimitResult = await checkRateLimit(strictRateLimit, identifier)
-
-    if (rateLimitResult && !rateLimitResult.success) {
-      return NextResponse.json(
-        {
-          error: "Too many contact form submissions. Please try again later.",
-          retryAfter: Math.ceil((rateLimitResult.reset - Date.now()) / 1000),
-        },
-        {
-          status: 429,
-          headers: {
-            "X-RateLimit-Limit": rateLimitResult.limit.toString(),
-            "X-RateLimit-Remaining": rateLimitResult.remaining.toString(),
-            "X-RateLimit-Reset": rateLimitResult.reset.toString(),
-          },
-        },
-      )
-    }
-    // </CHANGE>
-
-    const body = await request.json()
-
-    const validationResult = validateContactData(body)
-    if (!validationResult.isValid) {
-      return NextResponse.json({ error: "Validation failed", details: validationResult.errors }, { status: 400 })
-    }
-
-    const { name, email, subject, category, message } = validationResult.sanitized
-    // </CHANGE>
+    const { name, email, subject, category, message } = await request.json()
 
     console.log("[v0] Contact form submission:", { name, email, subject, category })
     console.log("[v0] Attempting to send contact email...")
@@ -46,7 +15,7 @@ export async function POST(request: NextRequest) {
 
     const { data, error } = await resend.emails.send({
       from: `${name} <contact@flightmentor.app>`,
-      to: ["cdelaurie@flightmentor.app"],
+      to: ["cdelaurie@flightmentor.app"], // Changed back to FlightMentor email
       replyTo: email,
       subject: `[FlightMentor] ${category.toUpperCase()}: ${subject}`,
       html: `

@@ -1,6 +1,5 @@
 import { groq } from "@ai-sdk/groq"
 import { generateText } from "ai"
-import { apiRateLimit, getClientIdentifier, checkRateLimit } from "@/lib/rate-limit"
 
 export const maxDuration = 30
 
@@ -50,26 +49,6 @@ IMPORTANT: Keep your response focused on commercial multi-engine knowledge.`,
 
 export async function POST(req: Request) {
   try {
-    const identifier = getClientIdentifier(req)
-    const rateLimitResult = await checkRateLimit(apiRateLimit, identifier)
-
-    if (rateLimitResult && !rateLimitResult.success) {
-      return Response.json(
-        {
-          error: "Too many requests. Please slow down.",
-          retryAfter: Math.ceil((rateLimitResult.reset - Date.now()) / 1000),
-        },
-        {
-          status: 429,
-          headers: {
-            "X-RateLimit-Limit": rateLimitResult.limit.toString(),
-            "X-RateLimit-Remaining": rateLimitResult.remaining.toString(),
-            "X-RateLimit-Reset": rateLimitResult.reset.toString(),
-          },
-        },
-      )
-    }
-
     const { question, level, userId }: { question: string; level: TrainingLevel; userId?: string } = await req.json()
 
     console.log("[v0] Flight-QA API called - userId:", userId || "anonymous")
