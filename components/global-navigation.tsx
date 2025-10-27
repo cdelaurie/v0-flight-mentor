@@ -41,8 +41,10 @@ export function GlobalNavigation() {
   }, [])
 
   const handleNavigation = (path: string) => {
+    console.log("[v0] Navigating to:", path)
     setIsMenuOpen(false)
-    router.push(path)
+    // Use window.location.href for reliable navigation in production
+    window.location.href = path
   }
 
   const handleSignOut = async () => {
