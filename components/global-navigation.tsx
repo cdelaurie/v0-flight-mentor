@@ -24,7 +24,6 @@ import {
   Crown,
   Star,
   Users,
-  Plane,
 } from "lucide-react"
 
 export function GlobalNavigation() {
@@ -74,7 +73,7 @@ export function GlobalNavigation() {
 
   return (
     <>
-      <div className="fixed top-4 left-4 z-50 flex items-center gap-3">
+      <div className="fixed top-4 left-4 z-50">
         <Button
           variant="ghost"
           size="sm"
@@ -83,15 +82,6 @@ export function GlobalNavigation() {
         >
           {isMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </Button>
-
-        <div className="flex items-center gap-2 sm:hidden">
-          <div className="flex items-center justify-center w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-xl shadow-lg flex-shrink-0">
-            <Plane className="w-4 h-4 text-white" />
-          </div>
-          <div>
-            <h1 className="text-base font-bold text-foreground">FlightMentor</h1>
-          </div>
-        </div>
       </div>
 
       {isMenuOpen && (
