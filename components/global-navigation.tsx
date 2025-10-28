@@ -30,6 +30,7 @@ import {
 export function GlobalNavigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [supabase, setSupabase] = useState<ReturnType<typeof createClient> | null>(null)
+  const [isMobile, setIsMobile] = useState(false)
   const { toast } = useToast()
   const router = useRouter()
   const { signOut } = useAuth()
@@ -40,6 +41,15 @@ export function GlobalNavigation() {
     } catch (error) {
       console.error("Failed to initialize Supabase client:", error)
     }
+  }, [])
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent))
+    }
+    checkMobile()
+    window.addEventListener("resize", checkMobile)
+    return () => window.removeEventListener("resize", checkMobile)
   }, [])
 
   useEffect(() => {
@@ -63,12 +73,13 @@ export function GlobalNavigation() {
   }, [router])
 
   const handleNavigation = async (path: string) => {
-    console.log("[v0] Navigating to:", path)
+    console.log("[v0] Navigating to:", path, isMobile ? "(mobile)" : "(desktop)")
     setIsMenuOpen(false)
 
     router.prefetch(path)
 
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    const delay = isMobile ? 150 : 50
+    await new Promise((resolve) => setTimeout(resolve, delay))
 
     router.push(path)
   }
@@ -81,10 +92,8 @@ export function GlobalNavigation() {
         title: "Signed out successfully",
         description: "You have been logged out of your account.",
       })
-      // Call AuthContext's signOut to update React state immediately
       await signOut()
       console.log("[v0] Sign out successful, redirecting")
-      // Redirect after state is updated
       window.location.replace("/?t=" + Date.now())
     } catch (error) {
       console.error("[v0] Sign out error:", error)
