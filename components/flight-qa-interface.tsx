@@ -195,13 +195,21 @@ function FlightQAInterface() {
 
   // Local profile state
   const [profile, setProfile] = useState(authProfile)
-  // </CHANGE>
 
-  // Sync local profile state with AuthContext
   useEffect(() => {
     console.log("[v0] AuthContext profile changed:", authProfile?.email, authProfile?.subscription_tier)
     setProfile(authProfile)
   }, [authProfile])
+
+  useEffect(() => {
+    if (isAuthLoading && authProfile && showAuthModal) {
+      console.log("[v0] Profile loaded after sign-in, closing modal")
+      setShowAuthModal(false)
+      setIsAuthLoading(false)
+      setEmail("")
+      setPassword("")
+    }
+  }, [authProfile, isAuthLoading, showAuthModal])
 
   // Helper to clear all auth-related local storage and session data
   const clearAllAuthData = () => {
@@ -548,11 +556,8 @@ function FlightQAInterface() {
         console.log("[v0] Tracking login event in analytics")
         trackLogin(data.user.id, data.user.email || "")
 
-        console.log("[v0] Closing modal after successful sign-in")
-        setShowAuthModal(false)
-        setIsAuthLoading(false)
-        setEmail("")
-        setPassword("")
+        // The useEffect above will close the modal once authProfile is set
+        console.log("[v0] Waiting for profile to load before closing modal...")
       }
     } catch (error: any) {
       console.log("[v0] Auth error caught:", error.message)
