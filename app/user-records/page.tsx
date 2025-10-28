@@ -1,5 +1,6 @@
 "use client"
 
+import { useAuth } from "@/lib/auth-context"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -28,27 +29,18 @@ interface UserProfile {
 }
 
 export default function UserRecordsPage() {
+  const { user, isLoading: authLoading } = useAuth()
   const [users, setUsers] = useState<UserProfile[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true)
   const supabase = createClient()
 
   useEffect(() => {
-    const checkAuth = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-      setIsAuthenticated(!!session?.user)
-      setIsCheckingAuth(false)
-    }
-    checkAuth()
-  }, [])
-
-  useEffect(() => {
     const fetchUsers = async () => {
-      if (!isAuthenticated) return
+      if (!user) {
+        setIsLoading(false)
+        return
+      }
 
       try {
         const { data, error } = await supabase.from("profiles").select("*").order("created_at", { ascending: false })
@@ -62,12 +54,12 @@ export default function UserRecordsPage() {
       }
     }
 
-    if (!isCheckingAuth) {
+    if (!authLoading) {
       fetchUsers()
     }
-  }, [isAuthenticated, isCheckingAuth])
+  }, [user, authLoading])
 
-  if (isCheckingAuth) {
+  if (authLoading || isLoading) {
     return (
       <div className="min-h-screen bg-background p-6">
         <div className="max-w-7xl mx-auto">
@@ -80,7 +72,7 @@ export default function UserRecordsPage() {
     )
   }
 
-  if (!isAuthenticated) {
+  if (!user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6">
         <Card className="max-w-md w-full glass-effect border-primary/20 animate-fade-in">
@@ -120,19 +112,6 @@ export default function UserRecordsPage() {
             </Link>
           </CardContent>
         </Card>
-      </div>
-    )
-  }
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background p-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-            <p className="mt-4 text-muted-foreground">Loading user records...</p>
-          </div>
-        </div>
       </div>
     )
   }
