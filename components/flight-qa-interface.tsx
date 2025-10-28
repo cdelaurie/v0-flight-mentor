@@ -1,5 +1,7 @@
 "use client"
 
+import type React from "react"
+
 import { CardContent } from "@/components/ui/card"
 
 import { CardDescription } from "@/components/ui/card"
@@ -8,7 +10,6 @@ import { CardTitle } from "@/components/ui/card"
 
 import { CardHeader } from "@/components/ui/card"
 
-import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -193,8 +194,14 @@ function FlightQAInterface() {
   const [showScrollButton, setShowScrollButton] = useState(false)
 
   // Local profile state
-  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [profile, setProfile] = useState(authProfile)
   // </CHANGE>
+
+  // Sync local profile state with AuthContext
+  useEffect(() => {
+    console.log("[v0] AuthContext profile changed:", authProfile?.email, authProfile?.subscription_tier)
+    setProfile(authProfile)
+  }, [authProfile])
 
   // Helper to clear all auth-related local storage and session data
   const clearAllAuthData = () => {
@@ -303,98 +310,101 @@ function FlightQAInterface() {
 
     checkAuth()
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log("[v0] Auth state changed:", event)
+    // </CHANGE> Removed duplicate onAuthStateChange listener - AuthContext handles all auth state
+    // The component now only syncs with AuthContext's profile via useEffect above
 
-      if (event === "SIGNED_IN" || (event === "INITIAL_SESSION" && session)) {
-        console.log("[v0] User signed in:", session.user.email)
+    // const {
+    //   data: { subscription },
+    // } = supabase.auth.onAuthStateChange(async (event, session) => {
+    //   console.log("[v0] Auth state changed:", event)
 
-        // Fetch full profile from database and only set profile after verification
-        try {
-          console.log("[v0] Fetching profile from database...")
-          const { data: profileData, error } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", session.user.id)
-            .single()
+    //   if (event === "SIGNED_IN" || (event === "INITIAL_SESSION" && session)) {
+    //     console.log("[v0] User signed in:", session.user.email)
 
-          if (error) {
-            console.log("[v0] Profile fetch error:", error.message)
-            // If profile doesn't exist, try to create it
-            if (error.code === "PGRST116") {
-              console.log("[v0] Profile not found, creating...")
-              const { error: insertError } = await supabase.from("profiles").insert({
-                id: session.user.id,
-                email: session.user.email!,
-                subscription_tier: "free",
-              })
-              if (insertError) {
-                console.log("[v0] Profile creation failed:", insertError.message)
-              } else {
-                setProfile({
-                  id: session.user.id,
-                  email: session.user.email!,
-                  subscription_tier: "free",
-                  first_name: "",
-                  last_name: "",
-                  full_name: "",
-                  phone: "",
-                  username: "",
-                })
-              }
-            }
-          } else if (profileData) {
-            console.log("[v0] Profile loaded successfully:", profileData.subscription_tier)
-            setProfile({
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: profileData.subscription_tier || "free",
-              first_name: profileData.first_name || "",
-              last_name: profileData.last_name || "",
-              full_name: profileData.full_name || "",
-              phone: profileData.phone || "",
-              username: profileData.username || "",
-            })
-          }
+    //     // Fetch full profile from database and only set profile after verification
+    //     try {
+    //       console.log("[v0] Fetching profile from database...")
+    //       const { data: profileData, error } = await supabase
+    //         .from("profiles")
+    //         .select("*")
+    //         .eq("id", session.user.id)
+    //         .single()
 
-          if (event === "SIGNED_IN") {
-            console.log("[v0] Closing auth modal after successful sign-in")
-            setShowAuthModal(false)
-            setIsAuthLoading(false)
-            setEmail("")
-            setPassword("")
-          }
-        } catch (err) {
-          console.error("[v0] Profile fetch exception:", err)
-          if (event === "SIGNED_IN") {
-            setShowAuthModal(false)
-            setIsAuthLoading(false)
-          }
-        }
-      } else if (event === "SIGNED_OUT") {
-        console.log("[v0] User signed out")
-        setProfile(null)
-        // Clear local storage and session data on sign out
-        clearAllAuthData()
-      }
-    })
+    //       if (error) {
+    //         console.log("[v0] Profile fetch error:", error.message)
+    //         // If profile doesn't exist, try to create it
+    //         if (error.code === "PGRST116") {
+    //           console.log("[v0] Profile not found, creating...")
+    //           const { error: insertError } = await supabase.from("profiles").insert({
+    //             id: session.user.id,
+    //             email: session.user.email!,
+    //             subscription_tier: "free",
+    //           })
+    //           if (insertError) {
+    //             console.log("[v0] Profile creation failed:", insertError.message)
+    //           } else {
+    //             setProfile({
+    //               id: session.user.id,
+    //               email: session.user.email!,
+    //               subscription_tier: "free",
+    //               first_name: "",
+    //               last_name: "",
+    //               full_name: "",
+    //               phone: "",
+    //               username: "",
+    //             })
+    //           }
+    //         }
+    //       } else if (profileData) {
+    //         console.log("[v0] Profile loaded successfully:", profileData.subscription_tier)
+    //         setProfile({
+    //           id: session.user.id,
+    //           email: session.user.email!,
+    //           subscription_tier: profileData.subscription_tier || "free",
+    //           first_name: profileData.first_name || "",
+    //           last_name: profileData.last_name || "",
+    //           full_name: profileData.full_name || "",
+    //           phone: profileData.phone || "",
+    //           username: profileData.username || "",
+    //         })
+    //       }
 
-    return () => {
-      subscription.unsubscribe()
-    }
+    //       if (event === "SIGNED_IN") {
+    //         console.log("[v0] Closing auth modal after successful sign-in")
+    //         setShowAuthModal(false)
+    //         setIsAuthLoading(false)
+    //         setEmail("")
+    //         setPassword("")
+    //       }
+    //     } catch (err) {
+    //       console.error("[v0] Profile fetch exception:", err)
+    //       if (event === "SIGNED_IN") {
+    //         setShowAuthModal(false)
+    //         setIsAuthLoading(false)
+    //       }
+    //     }
+    //   } else if (event === "SIGNED_OUT") {
+    //     console.log("[v0] User signed out")
+    //     setProfile(null)
+    //     // Clear local storage and session data on sign out
+    //     clearAllAuthData()
+    //   }
+    // })
+
+    // return () => {
+    //   subscription.unsubscribe()
+    // }
   }, [])
 
-  useEffect(() => {
-    if (authProfile) {
-      setProfile(authProfile)
-      console.log("[v0] Profile synced from AuthContext:", authProfile.subscription_tier)
-    } else {
-      setProfile(null)
-      console.log("[v0] Profile cleared (user signed out)")
-    }
-  }, [authProfile])
+  // useEffect(() => {
+  //   if (authProfile) {
+  //     setProfile(authProfile)
+  //     console.log("[v0] Profile synced from AuthContext:", authProfile.subscription_tier)
+  //   } else {
+  //     setProfile(null)
+  //     console.log("[v0] Profile cleared (user signed out)")
+  //   }
+  // }, [authProfile])
 
   useEffect(() => {
     const fetchUsageStats = async () => {
@@ -538,8 +548,11 @@ function FlightQAInterface() {
         console.log("[v0] Tracking login event in analytics")
         trackLogin(data.user.id, data.user.email || "")
 
-        // Don't close modal here - let onAuthStateChange handle it
-        console.log("[v0] Waiting for auth state change to close modal...")
+        console.log("[v0] Closing modal after successful sign-in")
+        setShowAuthModal(false)
+        setIsAuthLoading(false)
+        setEmail("")
+        setPassword("")
       }
     } catch (error: any) {
       console.log("[v0] Auth error caught:", error.message)
