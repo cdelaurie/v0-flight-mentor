@@ -42,9 +42,34 @@ export function GlobalNavigation() {
     }
   }, [])
 
-  const handleNavigation = (path: string) => {
+  useEffect(() => {
+    const routesToPrefetch = [
+      "/",
+      "/dashboard",
+      "/profile",
+      "/settings",
+      "/pricing",
+      "/community",
+      "/help",
+      "/contact",
+      "/privacy",
+      "/terms",
+      "/checklist",
+    ]
+
+    routesToPrefetch.forEach((route) => {
+      router.prefetch(route)
+    })
+  }, [router])
+
+  const handleNavigation = async (path: string) => {
     console.log("[v0] Navigating to:", path)
     setIsMenuOpen(false)
+
+    router.prefetch(path)
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
     router.push(path)
   }
 
