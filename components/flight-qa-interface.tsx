@@ -126,6 +126,8 @@ const communicationTypes = {
 }
 
 function FlightQAInterface() {
+  const { user, profile: authProfile, refreshProfile, signOut } = useAuth()
+
   const [selectedLevel, setSelectedLevel] = useState<TrainingLevel>("student-pilot")
   const [question, setQuestion] = useState("")
   const [messages, setMessages] = useState<QAMessage[]>([])
@@ -143,7 +145,8 @@ function FlightQAInterface() {
   const [isAtcLoading, setIsAtcLoading] = useState(false)
   const [selectedCommType, setSelectedCommType] = useState<CommunicationType>("ground")
 
-  const [profile, setProfile] = useState<UserProfile | null>(null)
+  // Use AuthContext for user and profile, remove local auth state
+  // const [profile, setProfile] = useState<UserProfile | null>(null)
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin")
   const [email, setEmail] = useState("")
@@ -189,7 +192,9 @@ function FlightQAInterface() {
   const atcScrollRef = useRef<HTMLDivElement>(null)
   const [showScrollButton, setShowScrollButton] = useState(false)
 
-  const { signOut } = useAuth()
+  // Local profile state
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  // </CHANGE>
 
   // Helper to clear all auth-related local storage and session data
   const clearAllAuthData = () => {
@@ -207,6 +212,9 @@ function FlightQAInterface() {
 
   // Initial auth check and profile setup
   useEffect(() => {
+    // The AuthContext already handles all auth state changes, profile fetching, and session management
+    // This prevents race conditions and duplicate profile fetches
+
     const checkAuth = async () => {
       console.log("[v0] ===== INITIAL AUTH CHECK =====")
       console.log("[v0] Environment:", process.env.NODE_ENV)
@@ -379,6 +387,16 @@ function FlightQAInterface() {
   }, [])
 
   useEffect(() => {
+    if (authProfile) {
+      setProfile(authProfile)
+      console.log("[v0] Profile synced from AuthContext:", authProfile.subscription_tier)
+    } else {
+      setProfile(null)
+      console.log("[v0] Profile cleared (user signed out)")
+    }
+  }, [authProfile])
+
+  useEffect(() => {
     const fetchUsageStats = async () => {
       if (!profile?.id) return
 
@@ -538,21 +556,20 @@ function FlightQAInterface() {
   }
 
   const handleSignOut = async () => {
-    console.log("[v0] Sign out initiated")
     try {
-      setProfile(null)
+      console.log("[v0] Sign out initiated")
+      // Use AuthContext's signOut which properly handles all cleanup
+      // setProfile(null)
+      // clearAllAuthData()
 
-      clearAllAuthData()
+      await signOut()
 
       toast({
         title: "Signed out successfully",
         description: "You have been logged out of your account.",
       })
 
-      // Call AuthContext's signOut to update React state immediately
-      await signOut()
-
-      console.log("[v0] Sign out successful, redirecting")
+      // Redirect after a short delay to ensure state updates
       setTimeout(() => {
         window.location.replace("/?t=" + Date.now())
       }, 100)

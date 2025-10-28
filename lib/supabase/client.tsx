@@ -32,38 +32,21 @@ export function createClient() {
 }
 
 export function clearAllAuthData() {
-  console.log("[v0] Clearing all auth data")
+  console.log("[v0] Clearing cached auth data (not main auth token)")
 
-  // Clear localStorage
   if (typeof window !== "undefined") {
     try {
+      // Only clear cache data, NOT the main auth token
       localStorage.removeItem("flightmentor_profile_cache")
       localStorage.removeItem("flightmentor-profile")
       sessionStorage.removeItem("flightmentor_session_backup")
-      localStorage.removeItem("supabase.auth.token")
 
-      const keysToRemove: string[] = []
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (key && (key.includes("supabase") || key.includes("flightmentor") || key.includes("sb-"))) {
-          keysToRemove.push(key)
-        }
-      }
-      keysToRemove.forEach((key) => localStorage.removeItem(key))
+      // DO NOT clear supabase.auth.token - let Supabase's signOut() handle that
+      // This allows sessions to persist across page navigations
 
-      console.log("[v0] Cleared localStorage and sessionStorage")
+      console.log("[v0] Cleared profile cache and session backup")
     } catch (err) {
       console.error("[v0] Error clearing storage:", err)
-    }
-
-    // Clear all Supabase cookies
-    const cookies = document.cookie.split(";")
-    for (const cookie of cookies) {
-      const name = cookie.split("=")[0].trim()
-      if (name.includes("supabase") || name.includes("sb-")) {
-        document.cookie = `${name}=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT`
-        console.log("[v0] Cleared cookie:", name)
-      }
     }
   }
 }
