@@ -192,20 +192,21 @@ export default function FlightQAInterface() {
   const atcScrollRef = useRef<HTMLDivElement>(null)
   const [showScrollButton, setShowScrollButton] = useState(false)
 
+  const urlMode = searchParams.get("mode")
+
   // AuthContext handles all auth state, profile fetching, and session management
 
   useEffect(() => {
-    const mode = searchParams.get("mode") as NavigationMode
-    console.log("[v0] URL mode parameter changed:", mode)
-    if (mode && ["ai-mentor", "checkride-practice", "atc-communications"].includes(mode)) {
-      console.log("[v0] Setting current mode to:", mode)
-      setCurrentMode(mode)
-    } else if (!mode) {
+    console.log("[v0] URL mode parameter changed:", urlMode)
+    if (urlMode && ["ai-mentor", "checkride-practice", "atc-communications"].includes(urlMode)) {
+      console.log("[v0] Setting current mode to:", urlMode)
+      setCurrentMode(urlMode as NavigationMode)
+    } else if (!urlMode) {
       // If no mode parameter, default to ai-mentor
       console.log("[v0] No mode parameter, defaulting to ai-mentor")
       setCurrentMode("ai-mentor")
     }
-  }, [searchParams])
+  }, [urlMode]) // Watch urlMode instead of searchParams
 
   // Check if promotion should be shown
   useEffect(() => {
