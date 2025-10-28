@@ -10,7 +10,17 @@ import { LogIn, UserPlus, Home, MessageSquare, UserIcon } from "lucide-react"
 export default function DashboardPage() {
   const { user, profile, isLoading } = useAuth()
 
+  console.log(
+    "[v0] DashboardPage: isLoading =",
+    isLoading,
+    "user =",
+    user ? "present" : "null",
+    "profile =",
+    profile ? "present" : "null",
+  )
+
   if (isLoading) {
+    console.log("[v0] DashboardPage: Showing loading spinner")
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -19,6 +29,7 @@ export default function DashboardPage() {
   }
 
   if (!user) {
+    console.log("[v0] DashboardPage: No user, showing sign in required")
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6">
         <Card className="max-w-md w-full glass-effect border-primary/20 animate-fade-in">
@@ -62,5 +73,6 @@ export default function DashboardPage() {
     )
   }
 
+  console.log("[v0] DashboardPage: Rendering dashboard content")
   return <DashboardContent user={user} profile={profile} />
 }

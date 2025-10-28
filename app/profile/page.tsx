@@ -17,6 +17,16 @@ import Link from "next/link"
 
 export default function ProfilePage() {
   const { user, profile: authProfile, isLoading: authLoading } = useAuth()
+
+  console.log(
+    "[v0] ProfilePage: authLoading =",
+    authLoading,
+    "user =",
+    user ? "present" : "null",
+    "profile =",
+    authProfile ? "present" : "null",
+  )
+
   const [saving, setSaving] = useState(false)
   const [justSaved, setJustSaved] = useState<string | null>(null)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
@@ -238,6 +248,7 @@ export default function ProfilePage() {
   }))
 
   if (authLoading) {
+    console.log("[v0] ProfilePage: Showing loading spinner")
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 flex items-center justify-center">
         <div className="text-center">
@@ -249,6 +260,7 @@ export default function ProfilePage() {
   }
 
   if (!user) {
+    console.log("[v0] ProfilePage: No user, showing auth required")
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 flex items-center justify-center">
         <Card className="max-w-md">
@@ -265,6 +277,8 @@ export default function ProfilePage() {
       </div>
     )
   }
+
+  console.log("[v0] ProfilePage: Rendering main content")
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4">

@@ -158,7 +158,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCachedProfile(null)
       }
 
+      console.log("[v0] AuthContext: Setting isLoading to false")
       setIsLoading(false)
+      console.log("[v0] AuthContext: isLoading is now false")
     }
 
     initAuth()
