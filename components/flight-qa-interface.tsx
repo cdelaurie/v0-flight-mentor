@@ -1,5 +1,7 @@
 "use client"
 
+import type React from "react"
+
 import { CardContent } from "@/components/ui/card"
 
 import { CardDescription } from "@/components/ui/card"
@@ -8,7 +10,6 @@ import { CardTitle } from "@/components/ui/card"
 
 import { CardHeader } from "@/components/ui/card"
 
-import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
@@ -37,6 +38,7 @@ import {
 import { useToast } from "@/hooks/use-toast"
 import { createClient } from "@/lib/supabase/client"
 import { trackSignup, trackLogin, trackQuestionAsked } from "@/lib/analytics"
+import { useAuth } from "@/lib/auth-context"
 
 const withTimeout = <T,>(promise: Promise<T>, timeoutMs = 5000): Promise<T> => {
   return Promise.race([
@@ -124,7 +126,9 @@ const communicationTypes = {
   "flight-service": { label: "Flight Service Station", color: "bg-red-100 text-red-800 border-red-200" },
 }
 
-function FlightQAInterface() {
+export default function FlightQAInterface() {
+  const { user, profile, refreshProfile, signIn: authSignIn, signOut: authSignOut } = useAuth()
+
   const [selectedLevel, setSelectedLevel] = useState<TrainingLevel>("student-pilot")
   const [question, setQuestion] = useState("")
   const [messages, setMessages] = useState<QAMessage[]>([])
@@ -142,7 +146,6 @@ function FlightQAInterface() {
   const [isAtcLoading, setIsAtcLoading] = useState(false)
   const [selectedCommType, setSelectedCommType] = useState<CommunicationType>("ground")
 
-  const [profile, setProfile] = useState<UserProfile | null>(null)
   const [showAuthModal, setShowAuthModal] = useState(false)
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin")
   const [email, setEmail] = useState("")
@@ -188,229 +191,7 @@ function FlightQAInterface() {
   const atcScrollRef = useRef<HTMLDivElement>(null)
   const [showScrollButton, setShowScrollButton] = useState(false)
 
-  // Initial auth check and profile setup
-  useEffect(() => {
-    const checkAuth = async () => {
-      console.log("[v0] ===== INITIAL AUTH CHECK =====")
-      console.log("[v0] Environment:", process.env.NODE_ENV)
-      console.log("[v0] Window location:", window.location.hostname)
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-
-      console.log("[v0] Initial session check:", {
-        hasSession: !!session,
-        userId: session?.user?.id,
-        email: session?.user?.email,
-      })
-
-      if (session?.user) {
-        console.log("[v0] Initial session found, user:", session.user.email)
-        // CLOSE AUTH MODAL IF USER IS ALREADY SIGNED IN
-        setShowAuthModal(false)
-
-        try {
-          const { data: profileData, error } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", session.user.id)
-            .maybeSingle() // Use maybeSingle() instead of single() to handle missing rows gracefully
-
-          if (profileData) {
-            console.log("[v0] Initial profile loaded:", profileData.email)
-            setProfile({
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: profileData.subscription_tier || "free",
-              first_name: profileData.first_name || "",
-              last_name: profileData.last_name || "",
-              full_name: profileData.full_name || "",
-              phone: profileData.phone || "",
-              username: profileData.username || "",
-            })
-          } else {
-            // Profile doesn't exist yet, create default and insert into DB
-            console.log("[v0] No profile found, creating one...")
-            const defaultProfile = {
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: "free" as const,
-              first_name: "",
-              last_name: "",
-              full_name: "",
-              phone: "",
-              username: "",
-            }
-
-            // Try to insert the profile
-            const { error: insertError } = await supabase.from("profiles").insert({
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: "free",
-            })
-
-            if (insertError) {
-              console.log("[v0] Profile insert failed (might already exist):", insertError.message)
-            } else {
-              console.log("[v0] Profile created successfully")
-            }
-
-            // Set profile state regardless of insert result
-            setProfile(defaultProfile)
-          }
-        } catch (err) {
-          console.error("[v0] Profile fetch exception:", err)
-          // Set a default profile so UI updates
-          setProfile({
-            id: session.user.id,
-            email: session.user.email!,
-            subscription_tier: "free",
-            first_name: "",
-            last_name: "",
-            full_name: "",
-            phone: "",
-            username: "",
-          })
-        }
-      }
-    }
-
-    checkAuth()
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log("[v0] Auth state changed:", event)
-      console.log("[v0] Session exists:", !!session)
-      console.log("[v0] User ID:", session?.user?.id)
-      console.log("[v0] Email confirmed:", session?.user?.email_confirmed_at)
-
-      if (event === "SIGNED_IN" && session?.user) {
-        console.log("[v0] Starting profile fetch for user:", session.user.id)
-        console.log("[v0] Closing auth modal from SIGNED_IN event")
-        setShowAuthModal(false)
-        setIsAuthLoading(false)
-        // Clear form fields
-        setEmail("")
-        setPassword("")
-        setFirstName("")
-        setLastName("")
-        setPhone("")
-        setAuthError("")
-
-        const immediateProfile = {
-          id: session.user.id,
-          email: session.user.email!,
-          subscription_tier: "free" as const,
-          first_name: "",
-          last_name: "",
-          full_name: "",
-          phone: "",
-          username: "",
-        }
-        setProfile(immediateProfile)
-        console.log("[v0] Profile set immediately from session, UI should update now")
-
-        // Then fetch full profile from database in background to get subscription tier
-        const fetchWithTimeout = async () => {
-          const timeoutPromise = new Promise(
-            (_, reject) => setTimeout(() => reject(new Error("Profile fetch timeout")), 15000), // Increased timeout
-          )
-
-          const fetchPromise = (async () => {
-            console.log("[v0] Fetching full profile from database...")
-            const { data: profileData, error } = await supabase
-              .from("profiles")
-              .select("*")
-              .eq("id", session.user.id)
-              .maybeSingle()
-
-            console.log("[v0] Profile fetch result:", {
-              hasData: !!profileData,
-              error: error?.message,
-            })
-
-            return { profileData, error }
-          })()
-
-          return Promise.race([fetchPromise, timeoutPromise])
-        }
-
-        try {
-          const result = await fetchWithTimeout()
-          const { profileData, error } = result as any
-
-          if (profileData) {
-            console.log("[v0] Full profile loaded, updating with database data")
-            setProfile({
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: profileData.subscription_tier || "free",
-              first_name: profileData.first_name || "",
-              last_name: profileData.last_name || "",
-              full_name: profileData.full_name || "",
-              phone: profileData.phone || "",
-              username: profileData.username || "",
-            })
-          } else if (error) {
-            // Profile doesn't exist, try to create it
-            console.log("[v0] Profile not found in database, attempting to create")
-            const { error: insertError } = await supabase.from("profiles").insert({
-              id: session.user.id,
-              email: session.user.email!,
-              subscription_tier: "free",
-            })
-
-            if (insertError) {
-              console.log("[v0] Profile insert failed:", insertError.message)
-            } else {
-              console.log("[v0] Profile created in database")
-            }
-          }
-        } catch (err) {
-          console.error("[v0] Profile fetch error or timeout:", err)
-          // Profile is already set from session data, so UI is already updated
-          console.log("[v0] Using session-based profile (fetch failed)")
-        }
-      } else if (event === "SIGNED_OUT") {
-        console.log("[v0] User signed out, clearing profile")
-        setProfile(null)
-      }
-    })
-
-    return () => {
-      subscription.unsubscribe()
-    }
-  }, [])
-
-  useEffect(() => {
-    const fetchUsageStats = async () => {
-      if (!profile?.id) return
-
-      try {
-        const response = await fetch("/api/checkride-practice", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "get-usage",
-            userId: profile.id,
-          }),
-        })
-
-        if (response.ok) {
-          const data = await response.json()
-          setHintsUsed(data.hintsUsed)
-          setAnswersRevealed(data.answersRevealed)
-          setDailyLimit(data.dailyLimit)
-        }
-      } catch (error) {
-        console.error("[v0] Error fetching usage stats:", error)
-      }
-    }
-
-    fetchUsageStats()
-  }, [profile?.id])
+  // AuthContext handles all auth state, profile fetching, and session management
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search)
@@ -451,14 +232,7 @@ function FlightQAInterface() {
   }
 
   const handleAuth = async (e: React.FormEvent) => {
-    if (e) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
-    console.log("[v0] ===== handleAuth CALLED =====")
-    console.log("[v0] handleAuth started, mode:", authMode)
-    console.log("[v0] Form event:", e?.type)
-
+    e.preventDefault()
     setIsAuthLoading(true)
     setAuthError("")
 
@@ -500,34 +274,23 @@ function FlightQAInterface() {
         console.log("[v0] Signup successful, will close modal in 2s")
       } else {
         console.log("[v0] Attempting sign in for:", email)
-        console.log("[v0] About to call signInWithPassword...")
 
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
+        // Use AuthContext's signIn method
+        await authSignIn(email, password)
+
+        console.log("[v0] Sign in successful, tracking login")
+        trackLogin(user?.id || "", email)
+
+        // Close modal immediately - AuthContext has already fetched the profile
+        setShowAuthModal(false)
+        setIsAuthLoading(false)
+        setEmail("")
+        setPassword("")
+
+        toast({
+          title: "Signed in successfully",
+          description: "Welcome back!",
         })
-
-        console.log("[v0] signInWithPassword completed")
-        console.log("[v0] Sign in response - has user:", !!data?.user, "has error:", !!error)
-
-        if (error) {
-          console.log("[v0] Sign in error:", error.message)
-          throw error
-        }
-
-        if (data.user && !data.user.email_confirmed_at) {
-          console.log("[v0] Email not confirmed, signing out")
-          await supabase.auth.signOut()
-          throw new Error("Please verify your email before signing in. Check your inbox for the verification link.")
-        }
-
-        console.log("[v0] Sign in successful, user:", data.user.email)
-
-        console.log("[v0] Tracking login event in analytics")
-        trackLogin(data.user.id, data.user.email || "")
-
-        // Don't close modal here - let onAuthStateChange handle it
-        console.log("[v0] Waiting for auth state change to close modal...")
       }
     } catch (error: any) {
       console.log("[v0] Auth error caught:", error.message)
@@ -539,24 +302,23 @@ function FlightQAInterface() {
         setAuthError(error.message)
       }
       setIsAuthLoading(false)
-      console.log("[v0] Error handled, loading set to false")
     }
   }
 
   const handleSignOut = async () => {
-    console.log("[v0] Sign out initiated")
     try {
-      await supabase.auth.signOut()
-      setProfile(null)
-      console.log("[v0] Sign out successful, reloading page")
+      console.log("[v0] Sign out initiated")
+      await authSignOut()
+
       toast({
         title: "Signed out successfully",
         description: "You have been logged out of your account.",
       })
-      // Reload the page to clear all state and ensure clean sign-in
+
+      // Redirect after a short delay
       setTimeout(() => {
-        window.location.href = "/"
-      }, 500)
+        window.location.replace("/?t=" + Date.now())
+      }, 100)
     } catch (error) {
       console.error("[v0] Sign out error:", error)
       toast({
@@ -566,6 +328,34 @@ function FlightQAInterface() {
       })
     }
   }
+
+  useEffect(() => {
+    const fetchUsageStats = async () => {
+      if (!profile?.id) return
+
+      try {
+        const response = await fetch("/api/checkride-practice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "get-usage",
+            userId: profile.id,
+          }),
+        })
+
+        if (response.ok) {
+          const data = await response.json()
+          setHintsUsed(data.hintsUsed)
+          setAnswersRevealed(data.answersRevealed)
+          setDailyLimit(data.dailyLimit)
+        }
+      } catch (error) {
+        console.error("[v0] Error fetching usage stats:", error)
+      }
+    }
+
+    fetchUsageStats()
+  }, [profile?.id])
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) {
@@ -1363,16 +1153,6 @@ function FlightQAInterface() {
           {authError && (
             <div className="text-xs md:text-sm text-destructive bg-destructive/10 p-2 md:p-3 rounded-lg">
               {authError}
-            </div>
-          )}
-
-          {authMode === "signup" && (
-            <div className="text-xs bg-muted/30 border border-border p-2 md:p-3 rounded-lg">
-              <p className="font-medium mb-1">📧 Check your email after signup</p>
-              <p className="text-muted-foreground">
-                Verification emails may arrive in your spam/junk folder. Please check there if you don't see it in your
-                inbox.
-              </p>
             </div>
           )}
 
@@ -2510,7 +2290,7 @@ function FlightQAInterface() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
       {/* Header */}
-      <div className="max-w-6xl mx-auto pt-16 px-2 pb-2 md:p-4">
+      <div className="max-w-6xl mx-auto pt-4 px-2 pb-2 md:p-4">
         <Card className="mb-4 md:mb-6 p-3 md:p-4 glass-effect border-primary/20 shadow-lg">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 md:gap-3 ml-12 sm:ml-0">

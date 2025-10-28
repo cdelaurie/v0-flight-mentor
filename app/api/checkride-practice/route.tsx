@@ -1,7 +1,6 @@
 import { groq } from "@ai-sdk/groq"
 import { generateText } from "ai"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
-import { apiRateLimit, getClientIdentifier, checkRateLimit } from "@/lib/rate-limit"
 
 export const maxDuration = 30
 
@@ -439,26 +438,6 @@ REMEMBER:
 export async function POST(req: Request) {
   console.log("[v0] ===== API CALLED =====")
   try {
-    const identifier = getClientIdentifier(req)
-    const rateLimitResult = await checkRateLimit(apiRateLimit, identifier)
-
-    if (rateLimitResult && !rateLimitResult.success) {
-      return Response.json(
-        {
-          error: "Too many requests. Please slow down.",
-          retryAfter: Math.ceil((rateLimitResult.reset - Date.now()) / 1000),
-        },
-        {
-          status: 429,
-          headers: {
-            "X-RateLimit-Limit": rateLimitResult.limit.toString(),
-            "X-RateLimit-Remaining": rateLimitResult.remaining.toString(),
-            "X-RateLimit-Reset": rateLimitResult.reset.toString(),
-          },
-        },
-      )
-    }
-
     const body = await req.json()
     console.log("[v0] Request body:", JSON.stringify(body, null, 2))
     const { level, questionType, interactionType, action, question, answer, conversationHistory, userId } = body

@@ -25,10 +25,12 @@ import {
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { useTheme } from "@/components/theme-provider"
-import { createClient } from "@/lib/supabase/client"
+import { useAuth } from "@/lib/auth-context"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 
 export default function SettingsPage() {
+  const { user, profile, isLoading } = useAuth()
   const [settings, setSettings] = useState({
     notifications: {
       email: true,
@@ -50,10 +52,7 @@ export default function SettingsPage() {
     },
   })
   const [saving, setSaving] = useState(false)
-  const [subscriptionTier, setSubscriptionTier] = useState<string>("free")
   const [loadingPortal, setLoadingPortal] = useState(false)
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [showAuthPrompt, setShowAuthPrompt] = useState(false)
   const { toast } = useToast()
   const { setTheme } = useTheme()
   const router = useRouter()
@@ -65,7 +64,6 @@ export default function SettingsPage() {
         const parsed = JSON.parse(savedSettings)
         setSettings(parsed)
 
-        // Apply dark mode immediately if enabled
         if (parsed.preferences?.dark_mode) {
           setTheme("dark")
         } else {
@@ -75,42 +73,10 @@ export default function SettingsPage() {
         console.error("Failed to parse saved settings:", error)
       }
     }
-
-    checkAuthAndLoadSubscription()
   }, [])
 
-  const checkAuthAndLoadSubscription = async () => {
-    try {
-      const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      if (!user) {
-        setIsAuthenticated(false)
-        setShowAuthPrompt(true)
-        return
-      }
-
-      if (user) {
-        setIsAuthenticated(true)
-
-        // Load subscription tier
-        const { data: profile } = await supabase.from("profiles").select("subscription_tier").eq("id", user.id).single()
-
-        if (profile) {
-          setSubscriptionTier(profile.subscription_tier || "free")
-        }
-      }
-    } catch (error) {
-      console.error("[v0] Error checking authentication:", error)
-      setIsAuthenticated(false)
-      setShowAuthPrompt(true)
-    }
-  }
-
   const handleManageBilling = async () => {
-    if (!isAuthenticated) {
+    if (!user) {
       toast({
         title: "Authentication Required",
         description: "Please sign in to manage your subscription.",
@@ -171,8 +137,6 @@ export default function SettingsPage() {
 
     try {
       localStorage.setItem("flightmentor-settings", JSON.stringify(settings))
-
-      // Simulate API call for future backend integration
       await new Promise((resolve) => setTimeout(resolve, 1000))
 
       toast({
@@ -217,7 +181,6 @@ export default function SettingsPage() {
 
   const deleteAccount = () => {
     if (window.confirm("Are you sure you want to delete your account? This action cannot be undone.")) {
-      // Clear all stored data
       localStorage.removeItem("flightmentor-settings")
       localStorage.removeItem("flightmentor-profile")
       localStorage.removeItem("flightmentor-checklist")
@@ -228,7 +191,6 @@ export default function SettingsPage() {
         variant: "destructive",
       })
 
-      // Reset settings to defaults
       setSettings({
         notifications: {
           email: true,
@@ -258,13 +220,24 @@ export default function SettingsPage() {
     if (settings.preferences.auto_save) {
       const timeoutId = setTimeout(() => {
         localStorage.setItem("flightmentor-settings", JSON.stringify(settings))
-      }, 1000) // Debounce auto-save by 1 second
+      }, 1000)
 
       return () => clearTimeout(timeoutId)
     }
   }, [settings])
 
-  if (showAuthPrompt) {
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-900 dark:to-slate-800 flex items-center justify-center p-4">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading settings...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!user) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-900 dark:to-slate-800 flex items-center justify-center p-4">
         <Card className="max-w-md w-full">
@@ -292,19 +265,25 @@ export default function SettingsPage() {
             </div>
             <Separator />
             <div className="flex gap-2">
-              <Button onClick={() => router.push("/")} className="flex-1 gap-2">
-                <LogIn className="w-4 h-4" />
-                Sign In
-              </Button>
-              <Button onClick={() => router.push("/")} variant="outline" className="flex-1">
-                Go Home
-              </Button>
+              <Link href="/" className="flex-1">
+                <Button className="w-full gap-2">
+                  <LogIn className="w-4 h-4" />
+                  Sign In
+                </Button>
+              </Link>
+              <Link href="/" className="flex-1">
+                <Button variant="outline" className="w-full bg-transparent">
+                  Go Home
+                </Button>
+              </Link>
             </div>
           </CardContent>
         </Card>
       </div>
     )
   }
+
+  const subscriptionTier = profile?.subscription_tier || "free"
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-900 dark:to-slate-800 p-4">
@@ -529,7 +508,7 @@ export default function SettingsPage() {
           </Card>
 
           {/* Subscription Management */}
-          {isAuthenticated && subscriptionTier !== "free" && (
+          {user && subscriptionTier !== "free" && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">

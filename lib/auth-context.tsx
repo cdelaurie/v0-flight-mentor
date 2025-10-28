@@ -1,8 +1,8 @@
 "use client"
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import { createClient } from "@/lib/supabase/client"
-import type { User, Session } from "@supabase/supabase-js"
+import { createClient, clearAllAuthData } from "@/lib/supabase/client"
+import type { User } from "@supabase/supabase-js"
 
 interface UserProfile {
   id: string
@@ -27,7 +27,6 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 const PROFILE_CACHE_KEY = "flightmentor_profile_cache"
-const SESSION_STORAGE_KEY = "flightmentor_session_backup"
 
 function getCachedProfile(): UserProfile | null {
   if (typeof window === "undefined") return null
@@ -35,7 +34,6 @@ function getCachedProfile(): UserProfile | null {
     const cached = localStorage.getItem(PROFILE_CACHE_KEY)
     if (cached) {
       const parsed = JSON.parse(cached)
-      // Check if cache is less than 5 minutes old
       if (parsed.timestamp && Date.now() - parsed.timestamp < 5 * 60 * 1000) {
         return parsed.profile
       }
@@ -65,54 +63,30 @@ function setCachedProfile(profile: UserProfile | null) {
   }
 }
 
-function isPreviewEnvironment(): boolean {
-  if (typeof window === "undefined") return false
-  return window.location.hostname.includes("vusercontent.net") || window.location.hostname.includes("v0.app")
-}
-
-function backupSession(session: Session | null) {
-  if (typeof window === "undefined" || !isPreviewEnvironment()) return
-  try {
-    if (session) {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session))
-      console.log("[v0] Session backed up to sessionStorage")
-    } else {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY)
-    }
-  } catch (err) {
-    console.error("[v0] Error backing up session:", err)
-  }
-}
-
-function restoreSession(): Session | null {
-  if (typeof window === "undefined" || !isPreviewEnvironment()) return null
-  try {
-    const stored = sessionStorage.getItem(SESSION_STORAGE_KEY)
-    if (stored) {
-      const session = JSON.parse(stored)
-      console.log("[v0] Session restored from sessionStorage")
-      return session
-    }
-  } catch (err) {
-    console.error("[v0] Error restoring session:", err)
-  }
-  return null
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(getCachedProfile())
   const [isLoading, setIsLoading] = useState(true)
   const supabase = createClient()
 
-  const fetchProfile = async (userId: string) => {
+  const fetchProfile = async (userId: string, userEmail: string): Promise<void> => {
+    console.log("[v0] AuthContext: Fetching profile for user:", userId)
+
     try {
-      const { data: profileData, error } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle()
+      // Add timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("Profile fetch timeout")), 10000),
+      )
+
+      const fetchPromise = supabase.from("profiles").select("*").eq("id", userId).maybeSingle()
+
+      const { data: profileData, error } = (await Promise.race([fetchPromise, timeoutPromise])) as any
 
       if (profileData) {
+        console.log("[v0] AuthContext: Profile loaded successfully:", profileData.subscription_tier)
         const newProfile: UserProfile = {
           id: userId,
-          email: profileData.email,
+          email: userEmail,
           subscription_tier: profileData.subscription_tier || "free",
           first_name: profileData.first_name || "",
           last_name: profileData.last_name || "",
@@ -123,17 +97,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(newProfile)
         setCachedProfile(newProfile)
       } else if (error) {
+        console.log("[v0] AuthContext: Profile not found, creating default profile")
         // Profile doesn't exist, create it
         const { error: insertError } = await supabase.from("profiles").insert({
           id: userId,
-          email: user?.email || "",
+          email: userEmail,
           subscription_tier: "free",
         })
 
         if (!insertError) {
           const newProfile: UserProfile = {
             id: userId,
-            email: user?.email || "",
+            email: userEmail,
             subscription_tier: "free",
             first_name: "",
             last_name: "",
@@ -143,47 +118,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           setProfile(newProfile)
           setCachedProfile(newProfile)
+        } else {
+          console.error("[v0] AuthContext: Failed to create profile:", insertError)
         }
       }
     } catch (err) {
-      console.error("[v0] Profile fetch error:", err)
+      console.error("[v0] AuthContext: Profile fetch error:", err)
+      // Set a default profile so UI doesn't break
+      const defaultProfile: UserProfile = {
+        id: userId,
+        email: userEmail,
+        subscription_tier: "free",
+        first_name: "",
+        last_name: "",
+        full_name: "",
+        phone: "",
+        username: "",
+      }
+      setProfile(defaultProfile)
+      setCachedProfile(defaultProfile)
     }
   }
 
   useEffect(() => {
     const initAuth = async () => {
-      const backedUpSession = restoreSession()
-
-      if (backedUpSession && isPreviewEnvironment()) {
-        console.log("[v0] Attempting to restore session from backup")
-        const { error } = await supabase.auth.setSession({
-          access_token: backedUpSession.access_token,
-          refresh_token: backedUpSession.refresh_token,
-        })
-
-        if (!error) {
-          console.log("[v0] Session restored successfully")
-          setUser(backedUpSession.user)
-          await fetchProfile(backedUpSession.user.id)
-          setIsLoading(false)
-          return
-        } else {
-          console.log("[v0] Failed to restore session:", error)
-        }
-      }
-
+      console.log("[v0] AuthContext: Initializing auth")
       const {
         data: { session },
       } = await supabase.auth.getSession()
+
       setUser(session?.user ?? null)
+
       if (session?.user) {
-        await fetchProfile(session.user.id)
-        backupSession(session)
+        console.log("[v0] AuthContext: Session found, fetching profile")
+        await fetchProfile(session.user.id, session.user.email || "")
       } else {
+        console.log("[v0] AuthContext: No session found")
         setProfile(null)
         setCachedProfile(null)
       }
+
+      console.log("[v0] AuthContext: Setting isLoading to false")
       setIsLoading(false)
+      console.log("[v0] AuthContext: isLoading is now false")
     }
 
     initAuth()
@@ -191,16 +168,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log("[v0] Global auth state changed:", event)
+      console.log("[v0] AuthContext: Auth state changed:", event)
       setUser(session?.user ?? null)
 
       if (event === "SIGNED_IN" && session?.user) {
-        await fetchProfile(session.user.id)
-        backupSession(session)
+        console.log("[v0] AuthContext: User signed in, fetching profile")
+        await fetchProfile(session.user.id, session.user.email || "")
       } else if (event === "SIGNED_OUT") {
+        console.log("[v0] AuthContext: User signed out, clearing profile")
         setProfile(null)
         setCachedProfile(null)
-        backupSession(null)
       }
     })
 
@@ -210,30 +187,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signIn = async (email: string, password: string) => {
+    console.log("[v0] AuthContext: Sign in attempt for:", email)
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     })
 
-    if (error) throw error
+    if (error) {
+      console.error("[v0] AuthContext: Sign in error:", error.message)
+      throw error
+    }
 
     if (data.user && !data.user.email_confirmed_at) {
+      console.log("[v0] AuthContext: Email not confirmed, signing out")
       await supabase.auth.signOut()
       throw new Error("Please verify your email before signing in.")
     }
+
+    console.log("[v0] AuthContext: Sign in successful")
+
+    // This prevents the race condition where navigation happens before session is written
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    console.log("[v0] AuthContext: Session persistence delay complete")
+    // Profile will be fetched by onAuthStateChange listener
   }
 
   const signOut = async () => {
+    console.log("[v0] AuthContext: Sign out initiated")
+    clearAllAuthData()
     await supabase.auth.signOut()
     setUser(null)
     setProfile(null)
     setCachedProfile(null)
-    backupSession(null)
+    console.log("[v0] AuthContext: Sign out complete")
   }
 
   const refreshProfile = async () => {
     if (user) {
-      await fetchProfile(user.id)
+      console.log("[v0] AuthContext: Refreshing profile")
+      await fetchProfile(user.id, user.email || "")
     }
   }
 

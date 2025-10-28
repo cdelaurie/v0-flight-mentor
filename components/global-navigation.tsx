@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
+import { useAuth } from "@/lib/auth-context"
 import { createClient } from "@/lib/supabase/client"
 import {
   Menu,
@@ -29,8 +30,10 @@ import {
 export function GlobalNavigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [supabase, setSupabase] = useState<ReturnType<typeof createClient> | null>(null)
+  const [isMobile, setIsMobile] = useState(false)
   const { toast } = useToast()
   const router = useRouter()
+  const { signOut } = useAuth()
 
   useEffect(() => {
     try {
@@ -40,27 +43,58 @@ export function GlobalNavigation() {
     }
   }, [])
 
-  const handleNavigation = (path: string) => {
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent))
+    }
+    checkMobile()
+    window.addEventListener("resize", checkMobile)
+    return () => window.removeEventListener("resize", checkMobile)
+  }, [])
+
+  useEffect(() => {
+    const routesToPrefetch = [
+      "/",
+      "/dashboard",
+      "/profile",
+      "/settings",
+      "/pricing",
+      "/community",
+      "/help",
+      "/contact",
+      "/privacy",
+      "/terms",
+      "/checklist",
+    ]
+
+    routesToPrefetch.forEach((route) => {
+      router.prefetch(route)
+    })
+  }, [router])
+
+  const handleNavigation = async (path: string) => {
+    console.log("[v0] Navigating to:", path, isMobile ? "(mobile)" : "(desktop)")
     setIsMenuOpen(false)
+
+    router.prefetch(path)
+
+    const delay = isMobile ? 150 : 50
+    await new Promise((resolve) => setTimeout(resolve, delay))
+
     router.push(path)
   }
 
   const handleSignOut = async () => {
-    if (!supabase) return
-
     console.log("[v0] Sign out initiated from navigation")
     try {
-      await supabase.auth.signOut()
       setIsMenuOpen(false)
-      console.log("[v0] Sign out successful, reloading page")
       toast({
         title: "Signed out successfully",
         description: "You have been logged out of your account.",
       })
-      // Reload the page to clear all state and ensure clean sign-in
-      setTimeout(() => {
-        window.location.href = "/"
-      }, 500)
+      await signOut()
+      console.log("[v0] Sign out successful, redirecting")
+      window.location.replace("/?t=" + Date.now())
     } catch (error) {
       console.error("[v0] Sign out error:", error)
       toast({
@@ -73,14 +107,16 @@ export function GlobalNavigation() {
 
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => setIsMenuOpen(!isMenuOpen)}
-        className="fixed top-4 left-4 z-50 p-2 h-10 w-10 hover:bg-primary/10 bg-background/80 backdrop-blur-sm border border-primary/20 transition-all duration-200"
-      >
-        {isMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-      </Button>
+      <div className="fixed top-4 left-4 z-50">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          className="p-2 h-10 w-10 hover:bg-primary/10 bg-background/80 backdrop-blur-sm border border-primary/20 transition-all duration-200"
+        >
+          {isMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+        </Button>
+      </div>
 
       {isMenuOpen && (
         <>

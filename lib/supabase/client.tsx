@@ -27,7 +27,26 @@ export function createClient() {
       detectSessionInUrl: true,
     },
   })
-  // </CHANGE>
 
   return supabaseClient
+}
+
+export function clearAllAuthData() {
+  console.log("[v0] Clearing cached auth data (not main auth token)")
+
+  if (typeof window !== "undefined") {
+    try {
+      // Only clear cache data, NOT the main auth token
+      localStorage.removeItem("flightmentor_profile_cache")
+      localStorage.removeItem("flightmentor-profile")
+      sessionStorage.removeItem("flightmentor_session_backup")
+
+      // DO NOT clear supabase.auth.token - let Supabase's signOut() handle that
+      // This allows sessions to persist across page navigations
+
+      console.log("[v0] Cleared profile cache and session backup")
+    } catch (err) {
+      console.error("[v0] Error clearing storage:", err)
+    }
+  }
 }

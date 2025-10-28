@@ -12,15 +12,25 @@ import { User, Plane, CheckCircle, Crown, Sparkles, CreditCard, ExternalLink, Ro
 import { useToast } from "@/hooks/use-toast"
 import { createClient } from "@/lib/supabase/client"
 import { Combobox } from "@/components/ui/combobox"
+import { useAuth } from "@/lib/auth-context"
+import Link from "next/link"
 
 export default function ProfilePage() {
+  const { user, profile: authProfile, isLoading: authLoading } = useAuth()
+
+  console.log(
+    "[v0] ProfilePage: authLoading =",
+    authLoading,
+    "user =",
+    user ? "present" : "null",
+    "profile =",
+    authProfile ? "present" : "null",
+  )
+
   const [saving, setSaving] = useState(false)
   const [justSaved, setJustSaved] = useState<string | null>(null)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
-  const [subscriptionTier, setSubscriptionTier] = useState<string>("free")
   const [loading, setLoading] = useState(false)
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [authChecking, setAuthChecking] = useState(true)
   const { toast } = useToast()
 
   const [aircraft, setAircraft] = useState<Array<{ id: string; make_model: string; aircraft_type: string }>>([])
@@ -41,99 +51,36 @@ export default function ProfilePage() {
     training_level: "",
   })
 
+  const subscriptionTier = authProfile?.subscription_tier || "free"
+
   useEffect(() => {
-    checkAuthentication()
-  }, [])
-
-  const checkAuthentication = async () => {
-    try {
-      const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      if (user) {
-        setIsAuthenticated(true)
-        await loadProfileFromDatabase()
-        await loadSubscriptionTier()
-        await loadAircraftAndAirports()
-      } else {
-        setIsAuthenticated(false)
-        toast({
-          title: "Authentication required",
-          description: "Please sign in to access your profile.",
-          variant: "destructive",
-        })
-      }
-    } catch (error) {
-      console.error("[v0] Error checking authentication:", error)
-      setIsAuthenticated(false)
-    } finally {
-      setAuthChecking(false)
+    if (authProfile) {
+      setFormData((prev) => ({
+        ...prev,
+        first_name: authProfile.first_name || "",
+        last_name: authProfile.last_name || "",
+        email: authProfile.email || user?.email || "",
+        phone: authProfile.phone || "",
+        home_airport: authProfile.home_airport || "",
+        training_level: authProfile.training_level || "",
+      }))
     }
-  }
+  }, [authProfile, user])
 
-  const loadProfileFromDatabase = async () => {
-    try {
-      const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      if (user) {
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Query timeout")), 5000))
-
-        const queryPromise = supabase
-          .from("profiles")
-          .select("first_name, last_name, email, phone, home_airport, training_level")
-          .eq("id", user.id)
-          .single()
-
-        const { data: profile, error } = (await Promise.race([queryPromise, timeoutPromise])) as any
-
-        if (error && error.code === "PGRST116") {
-          console.log("[v0] Profile not found, creating...")
-          const { error: createError } = await supabase.from("profiles").insert({
-            id: user.id,
-            email: user.email || "",
-            first_name: "",
-            last_name: "",
-            subscription_tier: "free",
-            training_level: "student",
-          })
-
-          if (createError) {
-            console.error("[v0] Error creating profile:", createError)
-          }
-        } else if (profile) {
-          setFormData((prev) => ({
-            ...prev,
-            first_name: profile.first_name || "",
-            last_name: profile.last_name || "",
-            email: profile.email || user.email || "",
-            phone: profile.phone || "",
-            home_airport: profile.home_airport || "",
-            training_level: profile.training_level || "",
-          }))
-        }
-      }
-    } catch (error) {
-      console.error("[v0] Error loading profile:", error)
+  useEffect(() => {
+    if (user) {
+      loadAircraftAndAirports()
     }
-  }
+  }, [user])
 
   const loadAircraftAndAirports = async () => {
     try {
       const supabase = createClient()
 
-      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Query timeout")), 5000))
-
-      const queriesPromise = Promise.all([
+      const [aircraftRes, airportsRes] = await Promise.all([
         supabase.from("aircraft").select("id, make_model, aircraft_type").order("make_model"),
         supabase.from("airports").select("id, icao_code, airport_name, city, state").order("icao_code"),
       ])
-
-      const [aircraftRes, airportsRes] = (await Promise.race([queriesPromise, timeoutPromise])) as any
 
       if (aircraftRes?.data) setAircraft(aircraftRes.data)
       if (airportsRes?.data) setAirports(airportsRes.data)
@@ -144,34 +91,8 @@ export default function ProfilePage() {
     }
   }
 
-  const loadSubscriptionTier = async () => {
-    try {
-      const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      if (user) {
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Query timeout")), 5000))
-
-        const queryPromise = supabase.from("profiles").select("subscription_tier").eq("id", user.id).single()
-
-        const { data: profile } = (await Promise.race([queryPromise, timeoutPromise])) as any
-
-        if (profile) {
-          setSubscriptionTier(profile.subscription_tier || "free")
-        } else {
-          setSubscriptionTier("free")
-        }
-      }
-    } catch (error) {
-      console.error("[v0] Error loading subscription tier:", error)
-      setSubscriptionTier("free")
-    }
-  }
-
   const saveProfile = async (section = "profile") => {
-    if (!isAuthenticated) {
+    if (!user) {
       toast({
         title: "Authentication required",
         description: "Please sign in to save your profile.",
@@ -184,13 +105,6 @@ export default function ProfilePage() {
 
     try {
       const supabase = createClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      if (!user) {
-        throw new Error("Not authenticated")
-      }
 
       const { error: profileError } = await supabase
         .from("profiles")
@@ -333,7 +247,8 @@ export default function ProfilePage() {
     searchTerms: `${plane.make_model} ${plane.aircraft_type}`.toLowerCase(),
   }))
 
-  if (authChecking) {
+  if (authLoading) {
+    console.log("[v0] ProfilePage: Showing loading spinner")
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 flex items-center justify-center">
         <div className="text-center">
@@ -344,7 +259,8 @@ export default function ProfilePage() {
     )
   }
 
-  if (!isAuthenticated) {
+  if (!user) {
+    console.log("[v0] ProfilePage: No user, showing auth required")
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 flex items-center justify-center">
         <Card className="max-w-md">
@@ -353,14 +269,16 @@ export default function ProfilePage() {
             <CardDescription>Please sign in to access your profile.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => (window.location.href = "/")} className="w-full">
-              Go to Home
-            </Button>
+            <Link href="/">
+              <Button className="w-full">Go to Home</Button>
+            </Link>
           </CardContent>
         </Card>
       </div>
     )
   }
+
+  console.log("[v0] ProfilePage: Rendering main content")
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4">
