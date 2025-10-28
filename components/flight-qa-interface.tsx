@@ -303,20 +303,7 @@ function FlightQAInterface() {
       if (event === "SIGNED_IN" || (event === "INITIAL_SESSION" && session)) {
         console.log("[v0] User signed in:", session.user.email)
 
-        // Set immediate profile from session
-        const immediateProfile: UserProfile = {
-          id: session.user.id,
-          email: session.user.email!,
-          subscription_tier: "free",
-          first_name: "",
-          last_name: "",
-          full_name: "",
-          phone: "",
-          username: "",
-        }
-        setProfile(immediateProfile)
-
-        // Fetch full profile from database in background
+        // Fetch full profile from database and only set profile after verification
         try {
           console.log("[v0] Fetching profile from database...")
           const { data: profileData, error } = await supabase
@@ -337,6 +324,17 @@ function FlightQAInterface() {
               })
               if (insertError) {
                 console.log("[v0] Profile creation failed:", insertError.message)
+              } else {
+                setProfile({
+                  id: session.user.id,
+                  email: session.user.email!,
+                  subscription_tier: "free",
+                  first_name: "",
+                  last_name: "",
+                  full_name: "",
+                  phone: "",
+                  username: "",
+                })
               }
             }
           } else if (profileData) {
@@ -352,8 +350,20 @@ function FlightQAInterface() {
               username: profileData.username || "",
             })
           }
+
+          if (event === "SIGNED_IN") {
+            console.log("[v0] Closing auth modal after successful sign-in")
+            setShowAuthModal(false)
+            setIsAuthLoading(false)
+            setEmail("")
+            setPassword("")
+          }
         } catch (err) {
           console.error("[v0] Profile fetch exception:", err)
+          if (event === "SIGNED_IN") {
+            setShowAuthModal(false)
+            setIsAuthLoading(false)
+          }
         }
       } else if (event === "SIGNED_OUT") {
         console.log("[v0] User signed out")
