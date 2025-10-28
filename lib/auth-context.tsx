@@ -205,6 +205,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     console.log("[v0] AuthContext: Sign in successful")
+
+    // This prevents the race condition where navigation happens before session is written
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    console.log("[v0] AuthContext: Session persistence delay complete")
     // Profile will be fetched by onAuthStateChange listener
   }
 
