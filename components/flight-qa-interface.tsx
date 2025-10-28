@@ -196,6 +196,8 @@ function FlightQAInterface() {
   // Local profile state
   const [profile, setProfile] = useState(authProfile)
 
+  const authModalTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+
   useEffect(() => {
     console.log("[v0] AuthContext profile changed:", authProfile?.email, authProfile?.subscription_tier)
     setProfile(authProfile)
@@ -204,6 +206,10 @@ function FlightQAInterface() {
   useEffect(() => {
     if (isAuthLoading && authProfile && showAuthModal) {
       console.log("[v0] Profile loaded after sign-in, closing modal")
+      if (authModalTimeoutRef.current) {
+        clearTimeout(authModalTimeoutRef.current)
+        authModalTimeoutRef.current = null
+      }
       setShowAuthModal(false)
       setIsAuthLoading(false)
       setEmail("")
@@ -211,19 +217,13 @@ function FlightQAInterface() {
     }
   }, [authProfile, isAuthLoading, showAuthModal])
 
-  // Helper to clear all auth-related local storage and session data
-  const clearAllAuthData = () => {
-    console.log("[v0] Clearing all auth data...")
-    localStorage.removeItem("supabase.auth.token") // Clears session token from localStorage
-    sessionStorage.clear() // Clears session storage if used
-    // Remove any other auth-related keys you might be using
-    Object.keys(localStorage).forEach((key) => {
-      if (key.startsWith("supabase.auth.")) {
-        localStorage.removeItem(key)
-        console.log(`[v0] Removed localStorage item: ${key}`)
+  useEffect(() => {
+    return () => {
+      if (authModalTimeoutRef.current) {
+        clearTimeout(authModalTimeoutRef.current)
       }
-    })
-  }
+    }
+  }, [])
 
   // Initial auth check and profile setup
   useEffect(() => {
@@ -312,6 +312,13 @@ function FlightQAInterface() {
             phone: "",
             username: "",
           })
+        }
+      } else {
+        // If no session, ensure auth modal is shown if it was previously hidden by session check
+        // This is a fallback, AuthContext should manage this state more directly.
+        if (!showAuthModal) {
+          console.log("[v0] No session, potentially show auth modal if not already.")
+          // Consider if you want to force show it or let user action trigger it
         }
       }
     }
@@ -492,6 +499,19 @@ function FlightQAInterface() {
     setIsAuthLoading(true)
     setAuthError("")
 
+    // Set a timeout for closing the modal as a fallback
+    authModalTimeoutRef.current = setTimeout(() => {
+      console.log("[v0] Auth modal timeout reached, closing modal and resetting state")
+      setShowAuthModal(false)
+      setIsAuthLoading(false)
+      setEmail("")
+      setPassword("")
+      setFirstName("")
+      setLastName("")
+      setPhone("")
+      setAuthError("An unexpected error occurred. Please try again.")
+    }, 15000) // 15 seconds timeout
+
     try {
       if (authMode === "signup") {
         console.log("[v0] Attempting signup via API for:", email)
@@ -558,6 +578,14 @@ function FlightQAInterface() {
 
         // The useEffect above will close the modal once authProfile is set
         console.log("[v0] Waiting for profile to load before closing modal...")
+
+        authModalTimeoutRef.current = setTimeout(() => {
+          console.log("[v0] Profile load timeout, closing modal anyway")
+          setShowAuthModal(false)
+          setIsAuthLoading(false)
+          setEmail("")
+          setPassword("")
+        }, 10000) // 10 second timeout
       }
     } catch (error: any) {
       console.log("[v0] Auth error caught:", error.message)
