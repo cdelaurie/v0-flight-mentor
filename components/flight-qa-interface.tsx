@@ -11,7 +11,7 @@ import { CardTitle } from "@/components/ui/card"
 import { CardHeader } from "@/components/ui/card"
 
 import { useState, useEffect, useRef } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
@@ -184,6 +184,7 @@ export default function FlightQAInterface() {
   const supabase = createClient()
   const { toast } = useToast()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [input, setInput] = useState("")
 
   const aiMentorScrollRef = useRef<HTMLDivElement>(null)
@@ -194,12 +195,14 @@ export default function FlightQAInterface() {
   // AuthContext handles all auth state, profile fetching, and session management
 
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search)
-    const mode = urlParams.get("mode") as NavigationMode
+    const mode = searchParams.get("mode") as NavigationMode
     if (mode && ["ai-mentor", "checkride-practice", "atc-communications"].includes(mode)) {
       setCurrentMode(mode)
+    } else if (!mode) {
+      // If no mode parameter, default to ai-mentor
+      setCurrentMode("ai-mentor")
     }
-  }, [])
+  }, [searchParams]) // Now depends on searchParams, so it re-runs when URL changes
 
   // Check if promotion should be shown
   useEffect(() => {
