@@ -2293,22 +2293,22 @@ export default function FlightQAInterface() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
       {/* Header */}
-      <div className="max-w-6xl mx-auto pt-4 px-2 pb-2 md:p-4">
+      <div className="max-w-6xl mx-auto px-2 pb-2 md:p-4">
         <Card className="mb-4 md:mb-6 p-3 md:p-4 glass-effect border-primary/20 shadow-lg">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 md:gap-3 ml-12 sm:ml-0">
+            <div className="flex items-center gap-2 md:gap-3 w-full sm:w-auto">
               <Image
                 src="/flightmentor-logo.svg"
                 alt="FlightMentor"
                 width={120}
                 height={32}
-                className="h-8 w-auto"
+                className="h-6 sm:h-8 w-auto flex-shrink-0"
                 priority
               />
-              <div className="hidden sm:flex items-center gap-2">
-                <div className="h-6 w-px bg-border" />
-                <span className="text-sm font-medium text-muted-foreground">
-                  {currentMode === "ai-mentor" && "AI Mentor"}
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-1 sm:flex-initial">
+                <div className="h-4 sm:h-6 w-px bg-border flex-shrink-0" />
+                <span className="text-sm sm:text-base font-semibold text-foreground whitespace-nowrap">
+                  {currentMode === "ai-mentor" && "AI FlightMentor"}
                   {currentMode === "checkride-practice" && "Checkride Practice"}
                   {currentMode === "atc-communications" && "ATC Communications"}
                 </span>

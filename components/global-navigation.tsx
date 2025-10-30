@@ -126,7 +126,7 @@ export function GlobalNavigation() {
                 alt="FlightMentor"
                 width={180}
                 height={40}
-                className="h-8 w-auto cursor-pointer hidden sm:block"
+                className="h-8 w-auto cursor-pointer"
                 priority
                 onClick={() => handleNavigation("/")}
               />

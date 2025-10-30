@@ -92,7 +92,7 @@ export default function CreateAccountPage() {
                   <Input
                     id="firstName"
                     type="text"
-                    placeholder="Chase"
+                    placeholder="First Name"
                     required
                     value={formData.firstName}
                     onChange={(e) => handleInputChange("firstName", e.target.value)}
@@ -103,7 +103,7 @@ export default function CreateAccountPage() {
                   <Input
                     id="lastName"
                     type="text"
-                    placeholder="DeLaurie"
+                    placeholder="Last Name"
                     required
                     value={formData.lastName}
                     onChange={(e) => handleInputChange("lastName", e.target.value)}
@@ -116,7 +116,7 @@ export default function CreateAccountPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="chase@example.com"
+                  placeholder="your.email@example.com"
                   required
                   value={formData.email}
                   onChange={(e) => handleInputChange("email", e.target.value)}
@@ -128,7 +128,7 @@ export default function CreateAccountPage() {
                 <Input
                   id="phone"
                   type="tel"
-                  placeholder="9494419702"
+                  placeholder="(555) 123-4567"
                   required
                   value={formData.phone}
                   onChange={(e) => handleInputChange("phone", e.target.value)}
