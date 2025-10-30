@@ -311,7 +311,7 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+        <div className="animate-spin rounded-full h-10 w-10 border-2 border-primary border-t-transparent"></div>
       </div>
     )
   }
@@ -321,73 +321,79 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
       <GlobalNavigation />
 
       <div className="container mx-auto px-6 py-8 max-w-7xl">
-        <div className="mb-8">
+        <div className="mb-10">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
-              <h1 className="text-3xl font-bold text-foreground mb-2">
+              <h1 className="text-4xl font-bold text-foreground mb-2 tracking-tight">
                 Welcome back, {profile?.first_name || "Pilot"}!
               </h1>
-              <p className="text-muted-foreground">Track your flight training progress and achievements</p>
+              <p className="text-base text-muted-foreground leading-relaxed">
+                Track your flight training progress and achievements
+              </p>
             </div>
             <div className="flex items-center gap-3">
-              <Badge variant="outline" className="text-sm px-3 py-1">
+              <Badge variant="outline" className="text-sm px-4 py-1.5 font-medium border-primary/30">
                 {profile?.training_level?.toUpperCase() || "STUDENT"}
               </Badge>
-              <Badge variant="secondary" className="text-sm px-3 py-1 bg-primary/10 text-primary">
+              <Badge variant="secondary" className="text-sm px-4 py-1.5 font-medium bg-primary text-primary-foreground">
                 {profile?.subscription_tier?.toUpperCase() || "FREE"} TIER
               </Badge>
             </div>
           </div>
 
-          <div className="mt-4">
-            <div className="flex items-center justify-between text-sm mb-2">
-              <span className="text-muted-foreground">Training Progress</span>
-              <span className="text-muted-foreground">
+          <div className="mt-6">
+            <div className="flex items-center justify-between text-sm mb-3">
+              <span className="text-muted-foreground font-medium">Training Progress</span>
+              <span className="text-foreground font-semibold">
                 {profile?.training_level?.charAt(0).toUpperCase() + profile?.training_level?.slice(1) || "Student"}{" "}
                 Pilot
               </span>
             </div>
-            <Progress value={trainingProgress} className="h-2" />
+            <Progress value={trainingProgress} className="h-2.5" />
           </div>
         </div>
 
-        <Card className="glass-effect mb-8 border-primary/20">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+        <Card className="glass-effect mb-10 border shadow-sm hover-lift">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2 text-xl">
               <Flame className="h-5 w-5 text-secondary" />
               Daily Challenges
             </CardTitle>
-            <CardDescription>Complete challenges to earn rewards and improve your skills</CardDescription>
+            <CardDescription className="text-base">
+              Complete challenges to earn rewards and improve your skills
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {dailyChallenges.map((challenge) => (
                 <div
                   key={challenge.id}
-                  className={`p-4 rounded-lg border ${
-                    challenge.completed ? "bg-primary/5 border-primary/20" : "bg-card border-border"
+                  className={`p-5 rounded-xl border transition-all ${
+                    challenge.completed
+                      ? "bg-primary/5 border-primary/30 shadow-sm"
+                      : "bg-card border-border hover:border-primary/20"
                   }`}
                 >
-                  <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-start justify-between mb-4">
                     <div className="flex-1">
-                      <h4 className="font-semibold flex items-center gap-2">
+                      <h4 className="font-semibold text-base flex items-center gap-2">
                         {challenge.title}
                         {challenge.completed && <CheckCircle2 className="h-4 w-4 text-primary" />}
                       </h4>
-                      <p className="text-sm text-muted-foreground mt-1">{challenge.description}</p>
+                      <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">{challenge.description}</p>
                     </div>
-                    <Badge variant="secondary" className="bg-secondary/10 text-secondary">
+                    <Badge variant="secondary" className="bg-secondary/10 text-secondary font-medium">
                       {challenge.reward}
                     </Badge>
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Progress</span>
-                      <span className="font-medium">
+                      <span className="text-muted-foreground font-medium">Progress</span>
+                      <span className="font-semibold text-foreground">
                         {challenge.current}/{challenge.target}
                       </span>
                     </div>
-                    <Progress value={(challenge.current / challenge.target) * 100} className="h-2" />
+                    <Progress value={(challenge.current / challenge.target) * 100} className="h-2.5" />
                   </div>
                 </div>
               ))}
@@ -395,103 +401,113 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <Card className="glass-effect">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+          <Card className="glass-effect shadow-sm hover-lift border">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Overall Accuracy</CardTitle>
-              <Target className="h-4 w-4 text-primary" />
+              <CardTitle className="text-sm font-semibold text-muted-foreground">Overall Accuracy</CardTitle>
+              <Target className="h-5 w-5 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-primary">{overallAccuracy.toFixed(1)}%</div>
-              <Progress value={overallAccuracy} className="mt-2" />
+              <div className="text-3xl font-bold text-primary">{overallAccuracy.toFixed(1)}%</div>
+              <Progress value={overallAccuracy} className="mt-3 h-2" />
             </CardContent>
           </Card>
 
-          <Card className="glass-effect">
+          <Card className="glass-effect shadow-sm hover-lift border">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Questions Answered</CardTitle>
-              <BookOpen className="h-4 w-4 text-accent" />
+              <CardTitle className="text-sm font-semibold text-muted-foreground">Questions Answered</CardTitle>
+              <BookOpen className="h-5 w-5 text-accent" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-accent">{totalQuestions}</div>
-              <p className="text-xs text-muted-foreground mt-1">{totalCorrect} correct answers</p>
+              <div className="text-3xl font-bold text-accent">{totalQuestions}</div>
+              <p className="text-sm text-muted-foreground mt-2 font-medium">{totalCorrect} correct answers</p>
             </CardContent>
           </Card>
 
-          <Card className="glass-effect">
+          <Card className="glass-effect shadow-sm hover-lift border">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Training Sessions</CardTitle>
-              <Calendar className="h-4 w-4 text-chart-3" />
+              <CardTitle className="text-sm font-semibold text-muted-foreground">Training Sessions</CardTitle>
+              <Calendar className="h-5 w-5 text-chart-3" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-chart-3">{totalSessions}</div>
-              <p className="text-xs text-muted-foreground mt-1">Total completed</p>
+              <div className="text-3xl font-bold text-chart-3">{totalSessions}</div>
+              <p className="text-sm text-muted-foreground mt-2 font-medium">Total completed</p>
             </CardContent>
           </Card>
 
-          <Card className="glass-effect">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Best Streak</CardTitle>
-              <Zap className="h-4 w-4 text-secondary" />
+          <Card className="glass-effect shadow-sm hover-lift border">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-xl">
+                <Zap className="h-5 w-5 text-secondary" />
+                Best Streak
+              </CardTitle>
+              <CardDescription className="text-base">Consecutive correct answers</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-secondary">{maxStreak}</div>
-              <p className="text-xs text-muted-foreground mt-1">Consecutive correct</p>
+              <div className="text-3xl font-bold text-secondary">{maxStreak}</div>
+              <p className="text-sm text-muted-foreground mt-2 font-medium">Current streak</p>
             </CardContent>
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          <Card className="lg:col-span-2 glass-effect">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
+          <Card className="lg:col-span-2 glass-effect shadow-sm border">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-xl">
                 <TrendingUp className="h-5 w-5 text-primary" />
                 Performance Trend
               </CardTitle>
-              <CardDescription>Your progress over recent sessions</CardDescription>
+              <CardDescription className="text-base">Your progress over recent sessions</CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
                 <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" />
+                  <YAxis stroke="hsl(var(--muted-foreground))" />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "0.75rem",
+                    }}
+                  />
                   <Line
                     type="monotone"
                     dataKey="score"
                     stroke="hsl(var(--primary))"
                     strokeWidth={3}
-                    dot={{ fill: "hsl(var(--primary))", strokeWidth: 2, r: 4 }}
+                    dot={{ fill: "hsl(var(--primary))", strokeWidth: 2, r: 5 }}
+                    activeDot={{ r: 7 }}
                   />
                 </LineChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
 
-          <Card className="glass-effect">
+          <Card className="glass-effect shadow-sm border">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-xl">
                 <Clock className="h-5 w-5 text-accent" />
                 Recent Activity
               </CardTitle>
-              <CardDescription>Your latest training sessions</CardDescription>
+              <CardDescription className="text-base">Your latest training sessions</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {recentActivity.length > 0 ? (
                 recentActivity.map((activity) => (
                   <div key={activity.id} className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
                       <FileCheck className="h-5 w-5 text-primary" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate">{activity.description}</p>
-                      <div className="flex items-center gap-2 mt-1">
+                      <p className="font-medium text-sm truncate leading-relaxed">{activity.description}</p>
+                      <div className="flex items-center gap-2 mt-1.5">
                         <p className="text-xs text-muted-foreground">
                           {new Date(activity.timestamp).toLocaleDateString()}
                         </p>
                         {activity.score && (
-                          <Badge variant="secondary" className="text-xs">
+                          <Badge variant="secondary" className="text-xs bg-primary/10 text-primary">
                             {activity.score}%
                           </Badge>
                         )}
@@ -500,9 +516,9 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
                   </div>
                 ))
               ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                  <p className="text-sm">No recent activity</p>
+                <div className="text-center py-10 text-muted-foreground">
+                  <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-40" />
+                  <p className="text-sm font-medium">No recent activity</p>
                   <p className="text-xs mt-1">Start training to see your progress here</p>
                 </div>
               )}
@@ -510,13 +526,13 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
           {progress.map((module) => {
             const IconComponent = moduleIcons[module.module_type as keyof typeof moduleIcons] || BookOpen
             const moduleName = moduleNames[module.module_type as keyof typeof moduleNames] || module.module_type
 
             return (
-              <Card key={module.module_type} className="glass-effect">
+              <Card key={module.module_type} className="glass-effect shadow-sm hover-lift border">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <IconComponent className="h-5 w-5 text-primary" />
@@ -525,40 +541,42 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Average Score</span>
-                    <Badge variant="secondary" className="bg-primary/10 text-primary">
+                    <span className="text-sm text-muted-foreground font-medium">Average Score</span>
+                    <Badge variant="secondary" className="bg-primary/10 text-primary font-semibold">
                       {module.average_score.toFixed(1)}%
                     </Badge>
                   </div>
 
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Best Score</span>
-                    <Badge variant="secondary" className="bg-accent/10 text-accent">
+                    <span className="text-sm text-muted-foreground font-medium">Best Score</span>
+                    <Badge variant="secondary" className="bg-accent/10 text-accent font-semibold">
                       {module.best_score.toFixed(1)}%
                     </Badge>
                   </div>
 
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Current Streak</span>
-                    <Badge variant="outline">{module.current_streak}</Badge>
+                    <span className="text-sm text-muted-foreground font-medium">Current Streak</span>
+                    <Badge variant="outline" className="font-semibold">
+                      {module.current_streak}
+                    </Badge>
                   </div>
 
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Questions</span>
-                    <span className="text-sm font-medium">
+                    <span className="text-sm text-muted-foreground font-medium">Questions</span>
+                    <span className="text-sm font-semibold text-foreground">
                       {module.total_questions_correct}/{module.total_questions_attempted}
                     </span>
                   </div>
 
                   <Progress
                     value={(module.total_questions_correct / module.total_questions_attempted) * 100}
-                    className="mt-2"
+                    className="mt-2 h-2"
                   />
 
                   <Button
                     variant="outline"
                     size="sm"
-                    className="w-full mt-4 bg-transparent group"
+                    className="w-full mt-4 bg-transparent group hover:bg-primary hover:text-primary-foreground transition-all"
                     onClick={() => {
                       if (module.module_type === "atc-communications") {
                         router.push("/?mode=atc-communications")
@@ -578,36 +596,37 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
           })}
         </div>
 
-        <Card className="glass-effect">
+        <Card className="glass-effect shadow-sm border">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-xl">
               <BarChart3 className="h-5 w-5 text-primary" />
               Quick Actions
             </CardTitle>
-            <CardDescription>Jump into your training modules</CardDescription>
+            <CardDescription className="text-base">Jump into your training modules</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Button className="h-16 flex flex-col gap-2" onClick={() => router.push("/?mode=atc-communications")}>
-                <Radio className="h-5 w-5" />
+              <Button
+                className="h-20 flex flex-col gap-2 text-base font-semibold shadow-sm hover:shadow-md transition-all bg-primary hover:bg-primary/90 text-primary-foreground"
+                onClick={() => router.push("/?mode=atc-communications")}
+              >
+                <Radio className="h-6 w-6" />
                 ATC Practice
               </Button>
 
               <Button
-                variant="secondary"
-                className="h-16 flex flex-col gap-2"
+                className="h-20 flex flex-col gap-2 text-base font-semibold shadow-sm hover:shadow-md transition-all bg-[#f97316] hover:bg-[#ea580c] text-white"
                 onClick={() => router.push("/?mode=checkride-practice")}
               >
-                <FileCheck className="h-5 w-5" />
+                <FileCheck className="h-6 w-6" />
                 Checkride Prep
               </Button>
 
               <Button
-                variant="outline"
-                className="h-16 flex flex-col gap-2 bg-transparent"
+                className="h-20 flex flex-col gap-2 text-base font-semibold shadow-sm hover:shadow-md transition-all bg-primary hover:bg-primary/90 text-primary-foreground"
                 onClick={() => router.push("/")}
               >
-                <BookOpen className="h-5 w-5" />
+                <BookOpen className="h-6 w-6" />
                 Flight Knowledge
               </Button>
             </div>

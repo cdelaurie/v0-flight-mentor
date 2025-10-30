@@ -62,10 +62,7 @@ export default function LoginPage() {
         console.log("[v0] Login successful, user:", data.user.email)
         console.log("[v0] Session established, redirecting to home...")
 
-        await new Promise((resolve) => setTimeout(resolve, 500))
-
-        router.push("/")
-        console.log("[v0] Router.push called")
+        window.location.href = "/"
       } else {
         throw new Error("No user or session returned from login")
       }

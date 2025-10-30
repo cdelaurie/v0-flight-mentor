@@ -4,76 +4,82 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Flight Training Dashboard Color Scheme */
-  --background: #f9fafb; /* Light Gray for overall background */
-  --foreground: #4b5563; /* Dark Gray for primary text */
-  --card: #ffffff; /* White for card backgrounds */
-  --card-foreground: #4b5563; /* Dark Gray for card text */
-  --popover: #ffffff; /* White for popover backgrounds */
-  --popover-foreground: #4b5563; /* Dark Gray for popover text */
-  --primary: #0891b2; /* Cyan for call-to-action buttons */
-  --primary-foreground: #ffffff; /* White text on primary buttons */
-  --secondary: #d97706; /* Amber for secondary actions */
-  --secondary-foreground: #ffffff; /* White text on secondary buttons */
-  --muted: #f9fafb; /* Light Gray for muted text */
-  --muted-foreground: #4b5563; /* Dark Gray for muted text contrast */
-  --accent: #d97706; /* Amber for highlights or important metrics */
-  --accent-foreground: #ffffff; /* White text on accent elements */
-  --destructive: #dc2626; /* Red for error messages */
-  --destructive-foreground: #ffffff; /* White text on destructive elements */
-  --border: #e5e7eb; /* Light Gray for borders */
-  --input: #ffffff; /* White for input fields */
-  --ring: rgba(8, 145, 178, 0.5); /* Semi-transparent Cyan for focus states */
-  --chart-1: #0891b2; /* Cyan for first chart color */
-  --chart-2: #d97706; /* Amber for second chart color */
-  --chart-3: #4b5563; /* Dark Gray for third chart color */
-  --chart-4: #f9fafb; /* Light Gray for fourth chart color */
-  --chart-5: #dc2626; /* Red for fifth chart color */
-  --radius: 0.5rem; /* Rounded corners for cards and buttons */
-  --sidebar: #ffffff; /* White for sidebar background */
-  --sidebar-foreground: #4b5563; /* Dark Gray for sidebar text */
-  --sidebar-primary: #0891b2; /* Cyan for sidebar highlights */
-  --sidebar-primary-foreground: #ffffff; /* White text on sidebar highlights */
-  --sidebar-accent: #d97706; /* Amber for sidebar accent */
-  --sidebar-accent-foreground: #ffffff; /* White text on sidebar accent */
-  --sidebar-border: #e5e7eb; /* Light Gray for sidebar borders */
-  --sidebar-ring: rgba(8, 145, 178, 0.5); /* Semi-transparent Cyan for sidebar focus */
+  /* Professional aviation color scheme inspired by FlightMentor logo */
+  --background: #fafbfc; /* Soft off-white for reduced eye strain */
+  --foreground: #1e293b; /* Deep slate for excellent readability */
+  --card: #ffffff; /* Pure white cards for clean separation */
+  --card-foreground: #1e293b; /* Deep slate for card text */
+  --popover: #ffffff; /* White popover backgrounds */
+  --popover-foreground: #1e293b; /* Deep slate for popover text */
+  --primary: #1e40af; /* Professional blue from logo - trustworthy and aviation-focused */
+  --primary-foreground: #ffffff; /* White text on primary */
+  --secondary: #3b82f6; /* Medium blue from logo for secondary actions */
+  --secondary-foreground: #ffffff; /* White text on secondary */
+  --muted: #f1f5f9; /* Light slate for subtle backgrounds */
+  --muted-foreground: #64748b; /* Medium slate for muted text */
+  --accent: #60a5fa; /* Light blue from logo for accents and highlights */
+  --accent-foreground: #1e293b; /* Dark text on light accent */
+  /* Adding orange from logo for attitude indicator design */
+  --attitude-orange: #f97316; /* Vibrant orange from logo - represents earth/ground in attitude indicator */
+  --attitude-orange-foreground: #ffffff; /* White text on orange */
+  --destructive: #dc2626; /* Red for errors */
+  --destructive-foreground: #ffffff; /* White text on destructive */
+  --border: #e2e8f0; /* Subtle slate border */
+  --input: #ffffff; /* White input backgrounds */
+  --ring: rgba(30, 64, 175, 0.3); /* Primary blue focus ring */
+  --chart-1: #1e40af; /* Primary blue */
+  --chart-2: #3b82f6; /* Medium blue */
+  --chart-3: #60a5fa; /* Light blue */
+  --chart-4: #f97316; /* Attitude orange */
+  --chart-5: #dbeafe; /* Pale blue */
+  --radius: 0.75rem; /* Slightly larger radius for modern feel */
+  --sidebar: #ffffff; /* White sidebar */
+  --sidebar-foreground: #1e293b; /* Dark text */
+  --sidebar-primary: #1e40af; /* Primary blue */
+  --sidebar-primary-foreground: #ffffff; /* White text */
+  --sidebar-accent: #f1f5f9; /* Light slate accent */
+  --sidebar-accent-foreground: #1e293b; /* Dark text */
+  --sidebar-border: #e2e8f0; /* Subtle border */
+  --sidebar-ring: rgba(30, 64, 175, 0.3); /* Primary blue ring */
 }
 
 .dark {
-  /* Dark mode with cyan accents and high contrast */
-  --background: #0f172a; /* Deep navy for reduced eye strain */
-  --foreground: #f1f5f9; /* Light blue-gray for 13.2:1 contrast */
+  /* Professional dark mode with blue accents */
+  --background: #0f172a; /* Deep navy for comfortable viewing */
+  --foreground: #f1f5f9; /* Light slate for excellent contrast */
   --card: #1e293b; /* Dark slate cards */
-  --card-foreground: #f1f5f9; /* High contrast card text */
-  --popover: #1e293b; /* Dark popover backgrounds */
+  --card-foreground: #f1f5f9; /* Light text on cards */
+  --popover: #1e293b; /* Dark popover */
   --popover-foreground: #f1f5f9; /* Light popover text */
-  --primary: #0891b2; /* Cyan for dark backgrounds */
-  --primary-foreground: #ffffff; /* White text for contrast */
-  --secondary: #d97706; /* Amber secondary */
-  --secondary-foreground: #ffffff; /* White text */
-  --muted: #334155; /* Medium slate for muted elements */
-  --muted-foreground: #94a3b8; /* Light gray for 5.8:1 contrast */
-  --accent: #d97706; /* Amber accent */
-  --accent-foreground: #ffffff; /* White text for contrast */
+  --primary: #3b82f6; /* Brighter blue for dark mode visibility */
+  --primary-foreground: #ffffff; /* White text */
+  --secondary: #60a5fa; /* Light blue for secondary */
+  --secondary-foreground: #0f172a; /* Dark text on light secondary */
+  --muted: #334155; /* Medium slate for muted backgrounds */
+  --muted-foreground: #94a3b8; /* Light slate for muted text */
+  --accent: #60a5fa; /* Light blue accent */
+  --accent-foreground: #0f172a; /* Dark text on accent */
+  /* Orange for dark mode */
+  --attitude-orange: #fb923c; /* Slightly lighter orange for dark mode visibility */
+  --attitude-orange-foreground: #0f172a; /* Dark text on orange */
   --destructive: #ef4444; /* Bright red for errors */
-  --destructive-foreground: #f1f5f9; /* Light text on errors */
-  --border: #334155; /* Medium slate borders */
-  --input: #334155; /* Dark input backgrounds */
-  --ring: rgba(8, 145, 178, 0.4); /* Cyan focus rings */
-  --chart-1: #0891b2;
-  --chart-2: #d97706;
-  --chart-3: #94a3b8;
-  --chart-4: #334155;
+  --destructive-foreground: #f1f5f9; /* Light text */
+  --border: #334155; /* Medium slate border */
+  --input: #1e293b; /* Dark input backgrounds */
+  --ring: rgba(59, 130, 246, 0.4); /* Blue focus ring */
+  --chart-1: #3b82f6;
+  --chart-2: #60a5fa;
+  --chart-3: #93c5fd;
+  --chart-4: #fb923c;
   --chart-5: #ef4444;
   --sidebar: #1e293b;
   --sidebar-foreground: #f1f5f9;
-  --sidebar-primary: #0891b2;
+  --sidebar-primary: #3b82f6;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #334155;
   --sidebar-accent-foreground: #f1f5f9;
   --sidebar-border: #334155;
-  --sidebar-ring: rgba(8, 145, 178, 0.4);
+  --sidebar-ring: rgba(59, 130, 246, 0.4);
 }
 
 @theme inline {
@@ -93,6 +99,9 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  /* Adding attitude orange to theme */
+  --color-attitude-orange: var(--attitude-orange);
+  --color-attitude-orange-foreground: var(--attitude-orange-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -122,34 +131,34 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground font-sans antialiased;
   }
 }
 
-/* Added improved z-index scale for better layering */
+/* Enhanced professional styling */
 .z-60 {
   z-index: 60;
 }
 
-/* Enhanced glass morphism effects with better backdrop blur */
+/* Refined glass morphism with subtle backdrop blur */
 .glass-effect {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 4px 24px rgba(30, 64, 175, 0.08);
 }
 
 .dark .glass-effect {
-  background: rgba(15, 23, 42, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  background: rgba(30, 41, 59, 0.98);
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
 }
 
-/* Added premium animations and effects */
+/* Professional animations */
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -160,7 +169,7 @@
 @keyframes slideIn {
   from {
     opacity: 0;
-    transform: translateX(-20px);
+    transform: translateX(-16px);
   }
   to {
     opacity: 1;
@@ -169,9 +178,113 @@
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.3s ease-out;
+  animation: fadeIn 0.25s ease-out;
 }
 
 .animate-slide-in {
-  animation: slideIn 0.4s ease-out;
+  animation: slideIn 0.3s ease-out;
+}
+
+/* Professional hover effects */
+.hover-lift {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(30, 64, 175, 0.12);
+}
+
+.dark .hover-lift:hover {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* Adding smooth scroll and landing page styles */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Grid pattern background for hero section */
+.bg-grid-pattern {
+  background-image: linear-gradient(to right, rgba(30, 64, 175, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 64, 175, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.dark .bg-grid-pattern {
+  background-image: linear-gradient(to right, rgba(59, 130, 246, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(59, 130, 246, 0.1) 1px, transparent 1px);
+}
+
+/* Gradient text animation */
+@keyframes gradient-shift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-gradient {
+  background-size: 200% 200%;
+  animation: gradient-shift 8s ease infinite;
+}
+
+/* Professional card shadows */
+.card-shadow {
+  box-shadow: 0 1px 3px rgba(30, 64, 175, 0.08), 0 1px 2px rgba(30, 64, 175, 0.06);
+}
+
+.card-shadow-lg {
+  box-shadow: 0 10px 15px -3px rgba(30, 64, 175, 0.1), 0 4px 6px -2px rgba(30, 64, 175, 0.05);
+}
+
+.dark .card-shadow {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.dark .card-shadow-lg {
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+}
+
+/* Improved focus states for accessibility */
+*:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Better text rendering */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Adding utility classes for alternating blue/orange button pattern */
+.btn-blue {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.btn-blue:hover {
+  background-color: hsl(221, 83%, 45%);
+}
+
+.btn-orange {
+  background-color: var(--attitude-orange);
+  color: var(--attitude-orange-foreground);
+}
+
+.btn-orange:hover {
+  background-color: hsl(24, 95%, 45%);
+}
+
+.dark .btn-blue:hover {
+  background-color: hsl(217, 91%, 65%);
+}
+
+.dark .btn-orange:hover {
+  background-color: hsl(24, 95%, 65%);
 }
