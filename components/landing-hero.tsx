@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { ArrowRight, Radio, FileCheck, BookOpen, CheckCircle2, Star, Users, X } from "lucide-react"
+import { ArrowRight, Radio, FileCheck, BookOpen, CheckCircle2, Star, Users, X, Sparkles } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 
 export function LandingHero() {
@@ -109,6 +109,12 @@ export function LandingHero() {
         }}
       >
         <div className="container mx-auto max-w-6xl text-center relative z-10">
+          <div className="mb-6 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-gradient-to-r from-attitude-orange/20 via-attitude-orange/10 to-attitude-orange/20 backdrop-blur-sm border-2 border-attitude-orange/30 shadow-lg animate-pulse-subtle">
+            <Sparkles className="h-5 w-5 text-attitude-orange animate-spin-slow" />
+            <span className="text-base font-bold text-attitude-orange">Limited Time: Get 1 Month Free with Pro</span>
+            <Sparkles className="h-5 w-5 text-attitude-orange animate-spin-slow" />
+          </div>
+
           <div className="mb-8 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 backdrop-blur-sm border border-primary/20">
             <Star className="h-4 w-4 text-primary" />
             <span className="text-sm font-medium text-primary">AI-Powered Flight Training</span>
