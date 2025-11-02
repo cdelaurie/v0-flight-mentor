@@ -67,10 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SupabaseUser | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(getCachedProfile())
   const [isLoading, setIsLoading] = useState(true)
-  const [supabase] = useState(() => {
-    if (typeof window === "undefined") return null
-    return createClient()
-  })
+  const supabase = typeof window !== "undefined" ? createClient() : null
 
   const fetchProfile = async (userId: string, userEmail: string): Promise<void> => {
     if (!supabase) return
