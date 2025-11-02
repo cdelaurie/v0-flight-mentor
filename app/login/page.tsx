@@ -60,9 +60,20 @@ export default function LoginPage() {
 
       if (data.user && data.session) {
         console.log("[v0] Login successful, user:", data.user.email)
-        console.log("[v0] Session established, redirecting to home...")
 
-        window.location.href = "/"
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("training_level")
+          .eq("id", data.user.id)
+          .single()
+
+        if (profile?.training_level) {
+          console.log("[v0] User has completed onboarding, redirecting to checkride practice...")
+          window.location.href = "/checkride-practice"
+        } else {
+          console.log("[v0] User needs to complete onboarding...")
+          window.location.href = "/onboarding"
+        }
       } else {
         throw new Error("No user or session returned from login")
       }

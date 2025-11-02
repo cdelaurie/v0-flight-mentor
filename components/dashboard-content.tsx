@@ -57,7 +57,7 @@ interface RecentActivity {
 
 interface DashboardContentProps {
   user?: User | null
-  profile?: {
+  profile: {
     id: string
     email: string
     subscription_tier: "free" | "premium" | "pro" | "elite"
@@ -66,6 +66,7 @@ interface DashboardContentProps {
     full_name?: string
     phone?: string
     username?: string
+    training_level: string
   } | null
 }
 
@@ -416,10 +417,10 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
           <Card className="glass-effect shadow-sm hover-lift border">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-semibold text-muted-foreground">Questions Answered</CardTitle>
-              <BookOpen className="h-5 w-5 text-accent" />
+              <BookOpen className="h-5 w-5 text-attitude-orange" />
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-accent">{totalQuestions}</div>
+              <div className="text-3xl font-bold text-attitude-orange">{totalQuestions}</div>
               <p className="text-sm text-muted-foreground mt-2 font-medium">{totalCorrect} correct answers</p>
             </CardContent>
           </Card>
@@ -427,10 +428,10 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
           <Card className="glass-effect shadow-sm hover-lift border">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-semibold text-muted-foreground">Training Sessions</CardTitle>
-              <Calendar className="h-5 w-5 text-chart-3" />
+              <Calendar className="h-5 w-5 text-primary" />
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-chart-3">{totalSessions}</div>
+              <div className="text-3xl font-bold text-primary">{totalSessions}</div>
               <p className="text-sm text-muted-foreground mt-2 font-medium">Total completed</p>
             </CardContent>
           </Card>
@@ -438,13 +439,13 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
           <Card className="glass-effect shadow-sm hover-lift border">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-xl">
-                <Zap className="h-5 w-5 text-secondary" />
+                <Zap className="h-5 w-5 text-attitude-orange" />
                 Best Streak
               </CardTitle>
               <CardDescription className="text-base">Consecutive correct answers</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-secondary">{maxStreak}</div>
+              <div className="text-3xl font-bold text-attitude-orange">{maxStreak}</div>
               <p className="text-sm text-muted-foreground mt-2 font-medium">Current streak</p>
             </CardContent>
           </Card>
@@ -488,7 +489,7 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
           <Card className="glass-effect shadow-sm border">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-xl">
-                <Clock className="h-5 w-5 text-accent" />
+                <Clock className="h-5 w-5 text-attitude-orange" />
                 Recent Activity
               </CardTitle>
               <CardDescription className="text-base">Your latest training sessions</CardDescription>
@@ -507,7 +508,7 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
                           {new Date(activity.timestamp).toLocaleDateString()}
                         </p>
                         {activity.score && (
-                          <Badge variant="secondary" className="text-xs bg-primary/10 text-primary">
+                          <Badge variant="secondary" className="text-xs bg-attitude-orange/10 text-attitude-orange">
                             {activity.score}%
                           </Badge>
                         )}
@@ -527,29 +528,39 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
-          {progress.map((module) => {
+          {progress.map((module, index) => {
             const IconComponent = moduleIcons[module.module_type as keyof typeof moduleIcons] || BookOpen
             const moduleName = moduleNames[module.module_type as keyof typeof moduleNames] || module.module_type
+            const isBlue = index % 2 === 0
+            const accentColor = isBlue ? "hsl(var(--primary))" : "hsl(var(--attitude-orange))"
 
             return (
               <Card key={module.module_type} className="glass-effect shadow-sm hover-lift border">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-lg">
-                    <IconComponent className="h-5 w-5 text-primary" />
+                    <IconComponent className="h-5 w-5" style={{ color: accentColor }} />
                     {moduleName}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground font-medium">Average Score</span>
-                    <Badge variant="secondary" className="bg-primary/10 text-primary font-semibold">
+                    <Badge
+                      variant="secondary"
+                      className="font-semibold"
+                      style={{ backgroundColor: `${accentColor}15`, color: accentColor }}
+                    >
                       {module.average_score.toFixed(1)}%
                     </Badge>
                   </div>
 
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground font-medium">Best Score</span>
-                    <Badge variant="secondary" className="bg-accent/10 text-accent font-semibold">
+                    <Badge
+                      variant="secondary"
+                      className="font-semibold"
+                      style={{ backgroundColor: `${accentColor}15`, color: accentColor }}
+                    >
                       {module.best_score.toFixed(1)}%
                     </Badge>
                   </div>
@@ -576,7 +587,19 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
                   <Button
                     variant="outline"
                     size="sm"
-                    className="w-full mt-4 bg-transparent group hover:bg-primary hover:text-primary-foreground transition-all"
+                    className="w-full mt-4 group transition-all bg-transparent"
+                    style={{
+                      borderColor: `${accentColor}30`,
+                      color: accentColor,
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = accentColor
+                      e.currentTarget.style.color = "white"
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = "transparent"
+                      e.currentTarget.style.color = accentColor
+                    }}
                     onClick={() => {
                       if (module.module_type === "atc-communications") {
                         router.push("/?mode=atc-communications")
@@ -607,7 +630,7 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Button
-                className="h-20 flex flex-col gap-2 text-base font-semibold shadow-sm hover:shadow-md transition-all bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="h-20 flex flex-col gap-2 text-base font-semibold shadow-sm hover:shadow-md transition-all bg-primary hover:bg-primary/90 text-white"
                 onClick={() => router.push("/?mode=atc-communications")}
               >
                 <Radio className="h-6 w-6" />
@@ -615,7 +638,7 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
               </Button>
 
               <Button
-                className="h-20 flex flex-col gap-2 text-base font-semibold shadow-sm hover:shadow-md transition-all bg-[#f97316] hover:bg-[#ea580c] text-white"
+                className="h-20 flex flex-col gap-2 text-base font-semibold shadow-sm hover:shadow-md transition-all bg-attitude-orange hover:bg-attitude-orange/90 text-white"
                 onClick={() => router.push("/?mode=checkride-practice")}
               >
                 <FileCheck className="h-6 w-6" />
@@ -623,7 +646,7 @@ export function DashboardContent({ user, profile: globalProfile }: DashboardCont
               </Button>
 
               <Button
-                className="h-20 flex flex-col gap-2 text-base font-semibold shadow-sm hover:shadow-md transition-all bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="h-20 flex flex-col gap-2 text-base font-semibold shadow-sm hover:shadow-md transition-all bg-primary hover:bg-primary/90 text-white"
                 onClick={() => router.push("/")}
               >
                 <BookOpen className="h-6 w-6" />

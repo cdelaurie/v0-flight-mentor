@@ -27,6 +27,7 @@ import {
   Users,
   LogIn,
   UserPlus,
+  Crown,
 } from "lucide-react"
 
 export function GlobalNavigation() {
@@ -35,7 +36,7 @@ export function GlobalNavigation() {
   const [isMobile, setIsMobile] = useState(false)
   const { toast } = useToast()
   const router = useRouter()
-  const { user, signOut } = useAuth()
+  const { user, profile, signOut } = useAuth()
 
   useEffect(() => {
     try {
@@ -184,7 +185,7 @@ export function GlobalNavigation() {
               </Button>
             </nav>
 
-            {/* Auth Buttons */}
+            {/* Auth Buttons / User Info */}
             <div className="flex items-center gap-2">
               {!user ? (
                 <>
@@ -206,14 +207,27 @@ export function GlobalNavigation() {
                   </Button>
                 </>
               ) : (
-                <Button
-                  variant="ghost"
-                  onClick={() => handleNavigation("/profile")}
-                  className="gap-2 hover:bg-primary/10"
-                >
-                  <User className="w-4 h-4" />
-                  <span className="hidden sm:inline">Profile</span>
-                </Button>
+                <>
+                  <div className="hidden lg:flex items-center gap-3 mr-2">
+                    <span className="text-sm text-muted-foreground">Welcome back!</span>
+                    {profile?.subscription_tier && profile.subscription_tier !== "free" && (
+                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-primary/10 to-orange-600/10 border border-primary/20">
+                        <Crown className="w-3.5 h-3.5 text-primary" />
+                        <span className="text-xs font-semibold text-primary capitalize">
+                          {profile.subscription_tier}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    onClick={() => handleNavigation("/profile")}
+                    className="gap-2 hover:bg-primary/10"
+                  >
+                    <User className="w-4 h-4" />
+                    <span className="hidden sm:inline">Profile</span>
+                  </Button>
+                </>
               )}
             </div>
           </div>
