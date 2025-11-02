@@ -149,12 +149,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.log("[v0] AuthContext: Initializing auth")
 
       try {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+
         const {
           data: { session },
           error,
         } = await supabase.auth.getSession()
 
-        // If there's a refresh token error, clear the session
+        console.log("[v0] AuthContext: getSession result - session exists:", !!session, "error:", error?.message)
+
         if (error) {
           console.error("[v0] AuthContext: Session error:", error.message)
           if (error.message.includes("refresh") || error.message.includes("token")) {
@@ -171,7 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(session?.user ?? null)
 
         if (session?.user) {
-          console.log("[v0] AuthContext: Session found, fetching profile")
+          console.log("[v0] AuthContext: Session found for user:", session.user.id)
           await fetchProfile(session.user.id, session.user.email || "")
         } else {
           console.log("[v0] AuthContext: No session found")
@@ -180,7 +183,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (err) {
         console.error("[v0] AuthContext: Init auth error:", err)
-        // Clear everything on error
         setUser(null)
         setProfile(null)
         setCachedProfile(null)
@@ -196,7 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log("[v0] AuthContext: Auth state changed:", event)
+      console.log("[v0] AuthContext: Auth state changed:", event, "session exists:", !!session)
 
       if (event === "TOKEN_REFRESHED" && !session) {
         console.log("[v0] AuthContext: Token refresh failed, clearing session")

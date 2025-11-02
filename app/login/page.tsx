@@ -39,17 +39,25 @@ export default function LoginPage() {
     setError(null)
 
     try {
+      console.log("[v0] Login: Starting sign in")
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email: formData.email,
         password: formData.password,
       })
 
       if (authError) {
+        console.log("[v0] Login: Auth error:", authError)
         throw authError
       }
 
+      console.log("[v0] Login: Sign in successful, user:", data.user?.id)
+      console.log("[v0] Login: Session exists:", !!data.session)
+
       if (data.user && data.session) {
-        await new Promise((resolve) => setTimeout(resolve, 100))
+        const { data: sessionCheck } = await supabase.auth.getSession()
+        console.log("[v0] Login: Session check after login:", !!sessionCheck.session)
+
+        await new Promise((resolve) => setTimeout(resolve, 500))
 
         const { data: profile } = await supabase
           .from("profiles")
@@ -57,9 +65,13 @@ export default function LoginPage() {
           .eq("id", data.user.id)
           .single()
 
+        console.log("[v0] Login: Profile loaded, training_level:", profile?.training_level)
+
         if (profile?.training_level) {
+          console.log("[v0] Login: Navigating to checkride-practice")
           window.location.href = "/checkride-practice"
         } else {
+          console.log("[v0] Login: Navigating to onboarding")
           window.location.href = "/onboarding"
         }
       } else {
@@ -68,7 +80,6 @@ export default function LoginPage() {
     } catch (error: unknown) {
       console.error("[v0] Login failed:", error)
       setError(error instanceof Error ? error.message : "An error occurred during sign in")
-    } finally {
       setIsLoading(false)
     }
   }
