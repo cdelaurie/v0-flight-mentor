@@ -191,6 +191,7 @@ export default function FlightQAInterface() {
   const checkrideScrollRef = useRef<HTMLDivElement>(null)
   const atcScrollRef = useRef<HTMLDivElement>(null)
   const [showScrollButton, setShowScrollButton] = useState(false)
+  const checkrideInputRef = useRef<HTMLTextAreaElement>(null) // Ref for checkride input
 
   // AuthContext handles all auth state, profile fetching, and session management
 
@@ -340,7 +341,7 @@ export default function FlightQAInterface() {
         const response = await fetch("/api/checkride-practice", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          body: JSON.JSON.stringify({
             action: "get-usage",
             userId: profile.id,
           }),
@@ -348,9 +349,10 @@ export default function FlightQAInterface() {
 
         if (response.ok) {
           const data = await response.json()
-          setHintsUsed(data.hintsUsed)
-          setAnswersRevealed(data.answersRevealed)
-          setDailyLimit(data.dailyLimit)
+          setHintsUsed(data.hintsUsed || 0)
+          setAnswersRevealed(data.answersRevealed || 0)
+          setDailyLimit(data.dailyLimit || 5)
+          // </CHANGE>
         }
       } catch (error) {
         console.error("[v0] Error fetching usage stats:", error)
@@ -603,12 +605,14 @@ export default function FlightQAInterface() {
         setCheckrideMessages((prev) => [...prev, followUpQuestion])
         setConversationHistory(newHistory + `\nDPE: ${data.followUpQuestion}`)
       } else {
+        const safeFollowUpCount = followUpCount || 0
         const performanceScore =
           data.grade === "OUTSTANDING"
             ? 100
             : data.grade === "CHECKRIDE_READY"
-              ? 90 - followUpCount * 5
-              : 50 - followUpCount * 5
+              ? 90 - safeFollowUpCount * 5
+              : 50 - safeFollowUpCount * 5
+        // </CHANGE>
 
         if (profile?.id) {
           await withTimeout(
@@ -623,7 +627,8 @@ export default function FlightQAInterface() {
                 questionTopic: currentQuestionTopic,
                 questionType: currentQuestionType,
                 performanceScore: Math.max(0, Math.min(100, performanceScore)),
-                followUpsNeeded: followUpCount,
+                followUpsNeeded: safeFollowUpCount,
+                // </CHANGE>
                 gaveUp: false,
                 finalGrade: data.grade,
               }),
@@ -729,12 +734,14 @@ export default function FlightQAInterface() {
       }
 
       console.log("[v0] Updating usage stats - hintsUsed:", data.hintsUsed, "dailyLimit:", data.dailyLimit)
-      setHintsUsed(data.hintsUsed)
-      setDailyLimit(data.dailyLimit)
+      setHintsUsed(data.hintsUsed || 0)
+      setDailyLimit(data.dailyLimit || 5)
+      // </CHANGE>
 
       toast({
         title: "Hint revealed",
-        description: `${data.dailyLimit - data.hintsUsed} hints remaining today`,
+        description: `${Math.max(0, (data.dailyLimit || 5) - (data.hintsUsed || 0))} hints remaining today`,
+        // </CHANGE>
       })
 
       console.log("[v0] Marking hint as revealed for message:", messageId)
@@ -818,8 +825,9 @@ export default function FlightQAInterface() {
         throw new Error(data.error || "Failed to get explanation")
       }
 
-      setAnswersRevealed(data.answersRevealed)
-      setDailyLimit(data.dailyLimit)
+      setAnswersRevealed(data.answersRevealed || 0)
+      setDailyLimit(data.dailyLimit || 5)
+      // </CHANGE>
 
       await withTimeout(
         fetch("/api/checkride-practice", {
@@ -843,7 +851,7 @@ export default function FlightQAInterface() {
 
       toast({
         title: "Answer revealed",
-        description: `${data.dailyLimit - data.answersRevealed} answer reveals remaining today`,
+        description: `${Math.max(0, (data.dailyLimit || 5) - (data.answersRevealed || 0))} answer reveals remaining today`,
       })
 
       const explanation: CheckrideMessage = {
@@ -1078,6 +1086,11 @@ export default function FlightQAInterface() {
       e.preventDefault()
       submitFunction()
     }
+  }
+
+  const handleCheckrideSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    submitCheckrideAnswer()
   }
 
   useEffect(() => {
@@ -1404,19 +1417,21 @@ export default function FlightQAInterface() {
 
   const renderCheckridePractice = () => (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="flex flex-col gap-3 md:gap-4 mb-3 md:mb-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 md:gap-3 p-3 md:p-4 bg-card/50 rounded-xl border animate-fade-in">
-          <div className="flex items-center gap-2 text-xs md:text-sm text-muted-foreground bg-card/50 px-2 md:px-3 py-1.5 rounded-lg border w-full sm:w-auto justify-center sm:justify-start">
-            <span>
-              Hints: {hintsUsed}/{dailyLimit === 999999 ? "∞" : dailyLimit}
+      <div className="flex flex-col gap-4 md:gap-6 mb-6 md:mb-8">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 md:gap-4 p-5 md:p-6 bg-gradient-to-br from-background/60 to-background/40 backdrop-blur-xl rounded-2xl border border-border/50 shadow-lg animate-fade-in">
+          <div className="flex items-center gap-3 text-sm md:text-base text-muted-foreground bg-background/60 backdrop-blur-sm px-4 md:px-5 py-2.5 rounded-xl border border-border/50 w-full sm:w-auto justify-center sm:justify-start shadow-sm">
+            <span className="font-medium">
+              Hints: {hintsUsed || 0}/{dailyLimit === 999999 ? "∞" : dailyLimit || 5}
+              {/* </CHANGE> */}
             </span>
-            <span className="text-border">|</span>
-            <span>
-              Answers: {answersRevealed}/{dailyLimit === 999999 ? "∞" : dailyLimit}
+            <span className="text-border/50">|</span>
+            <span className="font-medium">
+              Answers: {answersRevealed || 0}/{dailyLimit === 999999 ? "∞" : dailyLimit || 5}
+              {/* </CHANGE> */}
             </span>
           </div>
           <Select value={selectedLevel} onValueChange={setSelectedLevel}>
-            <SelectTrigger className="w-full sm:w-40 md:w-48 bg-background/80 border-primary/20 h-8 md:h-9 text-sm">
+            <SelectTrigger className="w-full sm:w-48 md:w-56 bg-background/60 backdrop-blur-sm border-border/50 h-11 md:h-12 text-sm md:text-base rounded-xl shadow-sm hover:bg-background/80 transition-all">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1429,15 +1444,15 @@ export default function FlightQAInterface() {
           </Select>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-2 md:gap-3 p-3 md:p-4 bg-card/50 rounded-xl border animate-fade-in">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 md:gap-5 p-6 md:p-8 bg-gradient-to-br from-background/60 to-background/40 backdrop-blur-xl rounded-2xl border border-border/50 shadow-lg animate-fade-in">
           <Button
             onClick={() => generateCheckrideQuestion("oral")}
             disabled={isCheckrideLoading}
             variant="default"
             size="lg"
-            className="gap-2 w-full sm:flex-1 sm:max-w-xs bg-primary hover:bg-primary/90 h-10 md:h-12 text-sm md:text-base"
+            className="gap-3 w-full sm:flex-1 sm:max-w-sm bg-primary hover:bg-primary/90 h-14 md:h-16 text-base md:text-lg font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]"
           >
-            <FileCheck className="w-4 h-4 md:w-5 md:h-5" />
+            <FileCheck className="w-5 h-5 md:w-6 md:h-6" />
             Oral Question
           </Button>
           <Button
@@ -1445,9 +1460,9 @@ export default function FlightQAInterface() {
             disabled={isCheckrideLoading}
             variant="default"
             size="lg"
-            className="gap-2 w-full sm:flex-1 sm:max-w-xs bg-orange-600 hover:bg-orange-700 text-white h-10 md:h-12 text-sm md:text-base"
+            className="gap-3 w-full sm:flex-1 sm:max-w-sm bg-orange-600 hover:bg-orange-700 text-white h-14 md:h-16 text-base md:text-lg font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]"
           >
-            <BookOpen className="w-4 h-4 md:w-5 md:h-5" />
+            <BookOpen className="w-5 h-5 md:w-6 md:h-6" />
             Scenario Question
           </Button>
         </div>
@@ -1457,18 +1472,18 @@ export default function FlightQAInterface() {
         <div
           ref={checkrideScrollRef}
           onScroll={handleScroll}
-          className="h-full overflow-y-auto space-y-3 md:space-y-4 mb-3 md:mb-4 pr-1 md:pr-2"
+          className="h-full overflow-y-auto space-y-4 md:space-y-5 mb-4 md:mb-5 pr-2 md:pr-3"
         >
           {checkrideMessages.length === 0 && (
-            <Card className="border-dashed border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-secondary/5 animate-fade-in">
-              <CardContent className="flex flex-col items-center justify-center py-8 md:py-12 text-center px-4">
-                <div className="w-12 h-12 md:w-16 md:h-16 bg-primary/10 rounded-full flex items-center justify-center mb-3 md:mb-4">
-                  <FileCheck className="w-6 h-6 md:w-8 md:h-8 text-primary" />
+            <Card className="border-0 bg-gradient-to-br from-background/60 to-background/40 backdrop-blur-xl shadow-xl animate-fade-in rounded-2xl">
+              <CardContent className="flex flex-col items-center justify-center py-12 md:py-16 text-center px-6">
+                <div className="w-16 h-16 md:w-20 md:h-20 bg-primary/10 backdrop-blur-sm rounded-2xl flex items-center justify-center mb-5 md:mb-6 shadow-lg">
+                  <FileCheck className="w-8 h-8 md:w-10 md:h-10 text-primary" />
                 </div>
-                <h3 className="text-base md:text-lg font-semibold text-foreground mb-2">
+                <h3 className="text-xl md:text-2xl font-semibold text-foreground mb-3">
                   Realistic Checkride Preparation
                 </h3>
-                <p className="text-sm md:text-base text-muted-foreground max-w-md leading-relaxed">
+                <p className="text-base md:text-lg text-muted-foreground max-w-lg leading-relaxed">
                   Practice with a realistic DPE who asks follow-up questions and digs deeper to ensure you truly
                   understand. The AI tracks your progress and focuses on areas needing improvement while maintaining
                   variety.
@@ -1480,28 +1495,28 @@ export default function FlightQAInterface() {
           {checkrideMessages.map((message) => (
             <div key={message.id} className="animate-slide-in">
               <Card
-                className={`glass-effect ${
+                className={`backdrop-blur-xl border-0 shadow-lg hover:shadow-xl transition-all duration-300 rounded-2xl ${
                   message.type === "question" || message.type === "follow-up"
-                    ? "bg-blue-50/50 border-blue-200/50"
+                    ? "bg-blue-50/80 dark:bg-blue-950/30"
                     : message.type === "answer"
-                      ? "bg-green-50/50 border-green-200/50 ml-2 md:ml-8"
+                      ? "bg-green-50/80 dark:bg-green-950/30 ml-4 md:ml-12"
                       : message.type === "evaluation"
                         ? message.grade === "OUTSTANDING"
-                          ? "bg-blue-50/50 border-blue-200/50"
+                          ? "bg-blue-50/80 dark:bg-blue-950/30"
                           : message.grade === "CHECKRIDE_READY"
-                            ? "bg-green-50/50 border-green-200/50"
-                            : "bg-orange-50/50 border-orange-200/50"
+                            ? "bg-green-50/80 dark:bg-green-950/30"
+                            : "bg-orange-50/80 dark:bg-orange-950/30"
                         : message.type === "clarification-request"
-                          ? "bg-purple-50/50 border-purple-200/50 ml-2 md:ml-8"
+                          ? "bg-purple-50/80 dark:bg-purple-950/30 ml-4 md:ml-12"
                           : message.type === "clarification-response"
-                            ? "bg-purple-50/50 border-purple-200/50"
-                            : "bg-red-50/50 border-red-200/50"
+                            ? "bg-purple-50/80 dark:bg-purple-950/30"
+                            : "bg-red-50/80 dark:bg-red-950/30"
                 }`}
               >
-                <CardContent className="p-3 md:p-4">
-                  <div className="flex items-start gap-2 md:gap-3">
+                <CardContent className="p-5 md:p-6">
+                  <div className="flex items-start gap-3 md:gap-4">
                     <div
-                      className={`flex items-center justify-center w-7 h-7 md:w-8 md:h-8 rounded-full flex-shrink-0 ${
+                      className={`flex items-center justify-center w-10 h-10 md:w-12 md:h-12 rounded-2xl flex-shrink-0 shadow-md ${
                         message.type === "question" || message.type === "follow-up"
                           ? "bg-blue-500"
                           : message.type === "answer"
@@ -1517,7 +1532,7 @@ export default function FlightQAInterface() {
                                 : "bg-red-500"
                       }`}
                     >
-                      <span className="text-white text-xs md:text-sm font-bold">
+                      <span className="text-white text-sm md:text-base font-bold">
                         {message.type === "question" || message.type === "follow-up"
                           ? "DPE"
                           : message.type === "answer"
@@ -1591,7 +1606,9 @@ export default function FlightQAInterface() {
                                     ? "Revealing hint..."
                                     : hintsUsed >= dailyLimit
                                       ? "Daily limit reached"
-                                      : `Show Hint (${dailyLimit - hintsUsed} remaining)`}
+                                      : // Add safety check for NaN in calculation
+                                        `Show Hint (${Math.max(0, (dailyLimit || 5) - (hintsUsed || 0))} remaining)`}
+                                {/* </CHANGE> */}
                               </Button>
                             </>
                           )}
@@ -2320,7 +2337,8 @@ export default function FlightQAInterface() {
                 <div className="flex items-center gap-1.5 md:gap-2 px-2 md:px-4 py-1.5 md:py-2 bg-gradient-to-r from-secondary/20 to-primary/20 rounded-full border border-primary/30 shadow-sm flex-1 sm:flex-initial justify-center">
                   <MessageSquare className="w-3 h-3 md:w-4 md:h-4 text-primary flex-shrink-0" />
                   <span className="text-xs md:text-sm font-semibold text-foreground whitespace-nowrap">
-                    {TRIAL_QUESTION_LIMIT - trialQuestionsUsed} Free Left
+                    {Math.max(0, TRIAL_QUESTION_LIMIT - (trialQuestionsUsed || 0))} Free Left
+                    {/* </CHANGE> */}
                   </span>
                 </div>
               )}

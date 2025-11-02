@@ -79,13 +79,14 @@ export function OnboardingFlow({ user }: OnboardingFlowProps) {
   const handleComplete = async () => {
     setIsLoading(true)
     try {
-      // Update user profile with onboarding data
       const { error: profileError } = await supabase
         .from("profiles")
         .update({
+          training_level: formData.experience_level,
           license_type: formData.license_type,
           home_airport: formData.home_airport,
           flight_hours: formData.flight_hours,
+          goals: formData.goals,
           updated_at: new Date().toISOString(),
         })
         .eq("id", user.id)
@@ -108,12 +109,14 @@ export function OnboardingFlow({ user }: OnboardingFlowProps) {
       }))
 
       if (progressRecords.length > 0) {
-        const { error: progressError } = await supabase.from("user_progress").upsert(progressRecords)
+        const { error: progressError } = await supabase
+          .from("user_progress")
+          .upsert(progressRecords, { onConflict: "user_id,module_type" })
 
         if (progressError) throw progressError
       }
 
-      router.push("/")
+      router.push("/checkride-practice")
     } catch (error) {
       console.error("Error completing onboarding:", error)
     } finally {

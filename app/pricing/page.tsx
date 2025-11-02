@@ -18,8 +18,8 @@ export default function PricingPage() {
       description: "Perfect for getting started with flight training",
       price: { monthly: 0, yearly: 0 },
       icon: Plane,
-      color: "text-muted-foreground",
-      bgColor: "bg-muted/10",
+      color: "text-primary",
+      bgColor: "bg-primary/10",
       features: ["Basic AI Flight Mentor", "5 questions per day", "Basic progress tracking", "Community access"],
       limitations: ["Limited daily questions", "No checkride practice", "No ATC communications", "Basic features only"],
       cta: "Get Started Free",
@@ -31,8 +31,8 @@ export default function PricingPage() {
       description: "Great for new student pilots",
       price: { monthly: 8.99, yearly: 89.99 },
       icon: Crown,
-      color: "text-blue-600",
-      bgColor: "bg-blue-50",
+      color: "text-attitude-orange",
+      bgColor: "bg-attitude-orange/10",
       features: [
         "Unlimited AI Flight Mentor",
         "Limited checkride practice",
@@ -77,8 +77,8 @@ export default function PricingPage() {
       description: "Complete training solution for advanced pilots",
       price: { monthly: 19.99, yearly: 199.99 },
       icon: Rocket,
-      color: "text-secondary",
-      bgColor: "bg-secondary/10",
+      color: "text-attitude-orange",
+      bgColor: "bg-attitude-orange/10",
       features: [
         "Everything in Pro",
         "Advanced ATC scenarios",
@@ -267,9 +267,13 @@ export default function PricingPage() {
                   onClick={() => handleSubscribe(plan)}
                   disabled={loading === plan.name}
                   className={`w-full h-12 text-base font-semibold ${
-                    plan.popular || plan.name === "Free"
-                      ? "bg-primary hover:bg-primary/90"
-                      : "bg-secondary hover:bg-secondary/90"
+                    plan.name === "Free"
+                      ? "bg-primary hover:bg-primary/90 text-white"
+                      : plan.name === "Basic"
+                        ? "bg-attitude-orange hover:bg-attitude-orange/90 text-white"
+                        : plan.name === "Pro"
+                          ? "bg-primary hover:bg-primary/90 text-white"
+                          : "bg-attitude-orange hover:bg-attitude-orange/90 text-white"
                   }`}
                 >
                   {loading === plan.name ? (

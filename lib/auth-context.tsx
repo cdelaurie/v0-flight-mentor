@@ -1,8 +1,8 @@
 "use client"
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import { createClient, clearAllAuthData } from "@/lib/supabase/client"
-import type { User } from "@supabase/supabase-js"
+import { createClient } from "@/lib/supabase/client"
+import type { User as SupabaseUser } from "@supabase/supabase-js"
 
 interface UserProfile {
   id: string
@@ -16,7 +16,7 @@ interface UserProfile {
 }
 
 interface AuthContextType {
-  user: User | null
+  user: SupabaseUser | null
   profile: UserProfile | null
   isLoading: boolean
   signIn: (email: string, password: string) => Promise<void>
@@ -64,16 +64,20 @@ function setCachedProfile(profile: UserProfile | null) {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUser] = useState<SupabaseUser | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(getCachedProfile())
   const [isLoading, setIsLoading] = useState(true)
-  const supabase = createClient()
+  const [supabase] = useState(() => {
+    if (typeof window === "undefined") return null
+    return createClient()
+  })
 
   const fetchProfile = async (userId: string, userEmail: string): Promise<void> => {
+    if (!supabase) return
+
     console.log("[v0] AuthContext: Fetching profile for user:", userId)
 
     try {
-      // Add timeout to prevent hanging
       const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error("Profile fetch timeout")), 10000),
       )
@@ -98,7 +102,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCachedProfile(newProfile)
       } else if (error) {
         console.log("[v0] AuthContext: Profile not found, creating default profile")
-        // Profile doesn't exist, create it
         const { error: insertError } = await supabase.from("profiles").insert({
           id: userId,
           email: userEmail,
@@ -124,7 +127,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       console.error("[v0] AuthContext: Profile fetch error:", err)
-      // Set a default profile so UI doesn't break
       const defaultProfile: UserProfile = {
         id: userId,
         email: userEmail,
@@ -141,19 +143,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
+    if (!supabase) {
+      setIsLoading(false)
+      return
+    }
+
     const initAuth = async () => {
       console.log("[v0] AuthContext: Initializing auth")
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
 
-      setUser(session?.user ?? null)
+      try {
+        const {
+          data: { session },
+          error,
+        } = await supabase.auth.getSession()
 
-      if (session?.user) {
-        console.log("[v0] AuthContext: Session found, fetching profile")
-        await fetchProfile(session.user.id, session.user.email || "")
-      } else {
-        console.log("[v0] AuthContext: No session found")
+        // If there's a refresh token error, clear the session
+        if (error) {
+          console.error("[v0] AuthContext: Session error:", error.message)
+          if (error.message.includes("refresh") || error.message.includes("token")) {
+            console.log("[v0] AuthContext: Clearing invalid session")
+            await supabase.auth.signOut()
+            setUser(null)
+            setProfile(null)
+            setCachedProfile(null)
+            setIsLoading(false)
+            return
+          }
+        }
+
+        setUser(session?.user ?? null)
+
+        if (session?.user) {
+          console.log("[v0] AuthContext: Session found, fetching profile")
+          await fetchProfile(session.user.id, session.user.email || "")
+        } else {
+          console.log("[v0] AuthContext: No session found")
+          setProfile(null)
+          setCachedProfile(null)
+        }
+      } catch (err) {
+        console.error("[v0] AuthContext: Init auth error:", err)
+        // Clear everything on error
+        setUser(null)
         setProfile(null)
         setCachedProfile(null)
       }
@@ -169,6 +200,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       console.log("[v0] AuthContext: Auth state changed:", event)
+
+      if (event === "TOKEN_REFRESHED" && !session) {
+        console.log("[v0] AuthContext: Token refresh failed, clearing session")
+        setUser(null)
+        setProfile(null)
+        setCachedProfile(null)
+        return
+      }
+
       setUser(session?.user ?? null)
 
       if (event === "SIGNED_IN" && session?.user) {
@@ -184,47 +224,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       subscription.unsubscribe()
     }
-  }, [])
+  }, [supabase])
 
   const signIn = async (email: string, password: string) => {
-    console.log("[v0] AuthContext: Sign in attempt for:", email)
+    if (!supabase) throw new Error("Supabase client not available")
+
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     })
 
-    if (error) {
-      console.error("[v0] AuthContext: Sign in error:", error.message)
-      throw error
+    if (error) throw error
+    if (data.user) {
+      await fetchProfile(data.user.id, data.user.email || "")
     }
-
-    if (data.user && !data.user.email_confirmed_at) {
-      console.log("[v0] AuthContext: Email not confirmed, signing out")
-      await supabase.auth.signOut()
-      throw new Error("Please verify your email before signing in.")
-    }
-
-    console.log("[v0] AuthContext: Sign in successful")
-
-    // This prevents the race condition where navigation happens before session is written
-    await new Promise((resolve) => setTimeout(resolve, 200))
-    console.log("[v0] AuthContext: Session persistence delay complete")
-    // Profile will be fetched by onAuthStateChange listener
   }
 
   const signOut = async () => {
-    console.log("[v0] AuthContext: Sign out initiated")
-    clearAllAuthData()
+    if (!supabase) return
+
     await supabase.auth.signOut()
-    setUser(null)
     setProfile(null)
     setCachedProfile(null)
-    console.log("[v0] AuthContext: Sign out complete")
   }
 
   const refreshProfile = async () => {
     if (user) {
-      console.log("[v0] AuthContext: Refreshing profile")
       await fetchProfile(user.id, user.email || "")
     }
   }

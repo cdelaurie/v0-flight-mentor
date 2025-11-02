@@ -39,36 +39,34 @@ export default function LoginPage() {
     setError(null)
 
     try {
-      console.log("[v0] Attempting login with email:", formData.email)
-
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email: formData.email,
         password: formData.password,
       })
 
-      console.log("[v0] Login response:", {
-        hasUser: !!data.user,
-        hasSession: !!data.session,
-        emailConfirmed: data.user?.email_confirmed_at,
-        error: authError?.message,
-      })
-
       if (authError) {
-        console.log("[v0] Login error:", authError.message)
         throw authError
       }
 
       if (data.user && data.session) {
-        console.log("[v0] Login successful, user:", data.user.email)
-        console.log("[v0] Session established, redirecting to home...")
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("training_level")
+          .eq("id", data.user.id)
+          .single()
 
-        window.location.href = "/"
+        if (profile?.training_level) {
+          router.push("/checkride-practice")
+        } else {
+          router.push("/onboarding")
+        }
+        router.refresh()
       } else {
         throw new Error("No user or session returned from login")
       }
     } catch (error: unknown) {
       console.error("[v0] Login failed:", error)
-      setError(error instanceof Error ? error.message : "An error occurred")
+      setError(error instanceof Error ? error.message : "An error occurred during sign in")
     } finally {
       setIsLoading(false)
     }

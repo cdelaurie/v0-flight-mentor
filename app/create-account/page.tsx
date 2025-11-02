@@ -21,6 +21,7 @@ export default function CreateAccountPage() {
   })
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [signupSuccess, setSignupSuccess] = useState(false)
   const router = useRouter()
 
   const handleInputChange = (field: string, value: string) => {
@@ -66,8 +67,11 @@ export default function CreateAccountPage() {
         throw new Error(data.error || "Failed to create account")
       }
 
-      // Success - redirect to login
-      router.push("/login?message=Account created successfully! Please sign in.")
+      setSignupSuccess(true)
+
+      setTimeout(() => {
+        router.push("/onboarding")
+      }, 3000)
     } catch (error: unknown) {
       console.error("[v0] Signup error:", error)
       setError(error instanceof Error ? error.message : "An error occurred during signup")
@@ -165,9 +169,28 @@ export default function CreateAccountPage() {
                 </div>
               )}
 
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Creating Account..." : "Create Account"}
+              {signupSuccess && (
+                <div className="p-4 text-sm text-green-700 bg-green-50 dark:bg-green-950/30 dark:text-green-400 rounded-md border border-green-200 dark:border-green-900">
+                  <p className="font-medium mb-1">Account created successfully!</p>
+                  <p className="text-xs">
+                    Please check your email for a verification link.
+                    <span className="font-medium"> Don't forget to check your spam folder</span> if you don't see it in
+                    your inbox.
+                  </p>
+                </div>
+              )}
+
+              <Button type="submit" className="w-full" disabled={isLoading || signupSuccess}>
+                {isLoading ? "Creating Account..." : signupSuccess ? "Redirecting..." : "Create Account"}
               </Button>
+
+              <div className="p-3 text-xs text-muted-foreground bg-muted/30 rounded-md border border-muted">
+                <p className="font-medium mb-1">📧 Email Verification Required</p>
+                <p>
+                  After signing up, you'll receive a verification email. Please check your spam or junk folder if you
+                  don't see it within a few minutes.
+                </p>
+              </div>
 
               <div className="text-center text-sm text-muted-foreground">
                 Already have an account?{" "}

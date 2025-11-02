@@ -28,12 +28,13 @@ interface UserProfile {
   updated_at: string
 }
 
+export const dynamic = "force-dynamic"
+
 export default function UserRecordsPage() {
   const { user, isLoading: authLoading } = useAuth()
   const [users, setUsers] = useState<UserProfile[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const supabase = createClient()
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -43,6 +44,7 @@ export default function UserRecordsPage() {
       }
 
       try {
+        const supabase = createClient()
         const { data, error } = await supabase.from("profiles").select("*").order("created_at", { ascending: false })
 
         if (error) throw error

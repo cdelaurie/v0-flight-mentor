@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Trash2, RefreshCw } from "lucide-react"
 
+export const dynamic = "force-dynamic"
+
 interface UserRecord {
   id: string
   email: string
@@ -23,13 +25,13 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const supabase = createClient()
 
   const fetchUsers = async () => {
     setLoading(true)
     setError("")
 
     try {
+      const supabase = createClient()
       const { data, error } = await supabase.from("profiles").select("*").order("created_at", { ascending: false })
 
       if (error) throw error
@@ -45,6 +47,7 @@ export default function AdminUsersPage() {
     if (!confirm("Are you sure you want to delete this user?")) return
 
     try {
+      const supabase = createClient()
       const { error } = await supabase.from("profiles").delete().eq("id", userId)
 
       if (error) throw error
