@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Trash2, RefreshCw } from "lucide-react"
 
+export const dynamic = "force-dynamic"
+
 interface UserRecord {
   id: string
   email: string

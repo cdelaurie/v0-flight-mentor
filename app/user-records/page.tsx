@@ -28,6 +28,8 @@ interface UserProfile {
   updated_at: string
 }
 
+export const dynamic = "force-dynamic"
+
 export default function UserRecordsPage() {
   const { user, isLoading: authLoading } = useAuth()
   const [users, setUsers] = useState<UserProfile[]>([])
