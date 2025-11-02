@@ -49,6 +49,8 @@ export default function LoginPage() {
       }
 
       if (data.user && data.session) {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+
         const { data: profile } = await supabase
           .from("profiles")
           .select("training_level")
@@ -56,11 +58,10 @@ export default function LoginPage() {
           .single()
 
         if (profile?.training_level) {
-          router.push("/checkride-practice")
+          window.location.href = "/checkride-practice"
         } else {
-          router.push("/onboarding")
+          window.location.href = "/onboarding"
         }
-        router.refresh()
       } else {
         throw new Error("No user or session returned from login")
       }
