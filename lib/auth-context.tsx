@@ -67,9 +67,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SupabaseUser | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(getCachedProfile())
   const [isLoading, setIsLoading] = useState(true)
-  const supabase = createClient()
+  const [supabase] = useState(() => {
+    if (typeof window === "undefined") return null
+    return createClient()
+  })
 
   const fetchProfile = async (userId: string, userEmail: string): Promise<void> => {
+    if (!supabase) return
+
     console.log("[v0] AuthContext: Fetching profile for user:", userId)
 
     try {
@@ -138,6 +143,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
+    if (!supabase) {
+      setIsLoading(false)
+      return
+    }
+
     const initAuth = async () => {
       console.log("[v0] AuthContext: Initializing auth")
 
@@ -214,9 +224,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       subscription.unsubscribe()
     }
-  }, [])
+  }, [supabase])
 
   const signIn = async (email: string, password: string) => {
+    if (!supabase) throw new Error("Supabase client not available")
+
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -229,6 +241,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signOut = async () => {
+    if (!supabase) return
+
     await supabase.auth.signOut()
     setProfile(null)
     setCachedProfile(null)
