@@ -147,6 +147,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const initAuth = async () => {
       console.log("[v0] AuthContext: Initializing auth")
+      console.log("[v0] AuthContext: All cookies at init:", typeof window !== "undefined" ? document.cookie : "SSR")
+      console.log(
+        "[v0] AuthContext: Supabase cookies at init:",
+        typeof window !== "undefined" ? document.cookie.split("; ").filter((c) => c.startsWith("sb-")) : "SSR",
+      )
 
       try {
         await new Promise((resolve) => setTimeout(resolve, 100))
@@ -157,6 +162,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } = await supabase.auth.getSession()
 
         console.log("[v0] AuthContext: getSession result - session exists:", !!session, "error:", error?.message)
+        if (session) {
+          console.log("[v0] AuthContext: Session found - user:", session.user?.id, "expires:", session.expires_at)
+        } else {
+          console.log(
+            "[v0] AuthContext: No session - checking cookies again:",
+            document.cookie.split("; ").filter((c) => c.startsWith("sb-")),
+          )
+        }
 
         if (error) {
           console.error("[v0] AuthContext: Session error:", error.message)

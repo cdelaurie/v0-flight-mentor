@@ -1,28 +1,26 @@
-import { createBrowserClient } from "@supabase/ssr"
+import { createClient as createSupabaseClient } from "@supabase/supabase-js"
+
+let browserClient: ReturnType<typeof createSupabaseClient> | undefined
 
 export function createClient() {
-  return createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    cookies: {
-      getAll() {
-        return document.cookie
-          .split("; ")
-          .map((cookie) => {
-            const [name, ...rest] = cookie.split("=")
-            return { name, value: rest.join("=") }
-          })
-          .filter((cookie) => cookie.name.startsWith("sb-"))
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          let cookie = `${name}=${value}`
-          if (options?.maxAge) cookie += `; max-age=${options.maxAge}`
-          if (options?.path) cookie += `; path=${options.path}`
-          if (options?.domain) cookie += `; domain=${options.domain}`
-          if (options?.sameSite) cookie += `; samesite=${options.sameSite}`
-          if (options?.secure) cookie += "; secure"
-          document.cookie = cookie
-        })
+  // Use singleton pattern to ensure consistent auth state across the app
+  if (browserClient) {
+    return browserClient
+  }
+
+  browserClient = createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      auth: {
+        // Use localStorage for session persistence since cookies are blocked
+        storage: typeof window !== "undefined" ? window.localStorage : undefined,
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: true,
       },
     },
-  })
+  )
+
+  return browserClient
 }
