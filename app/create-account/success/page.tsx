@@ -21,6 +21,9 @@ export default function CreateAccountSuccessPage() {
               We've sent a confirmation email to your inbox. Please check your email and click the confirmation link to
               activate your account.
             </p>
+            <p className="text-sm text-muted-foreground font-medium">
+              💡 Don't see the email? Check your spam or junk folder.
+            </p>
             <div className="space-y-2">
               <Button asChild className="w-full">
                 <Link href="/onboarding">Get Started</Link>

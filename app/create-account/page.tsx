@@ -169,6 +169,14 @@ export default function CreateAccountPage() {
                 {isLoading ? "Creating Account..." : "Create Account"}
               </Button>
 
+              <div className="p-3 text-sm text-muted-foreground bg-muted/50 rounded-md border border-border">
+                <p className="font-medium text-foreground mb-1">📧 Email Verification</p>
+                <p>
+                  After signing up, please check your email (including spam/junk folders) for a verification link to
+                  activate your account.
+                </p>
+              </div>
+
               <div className="text-center text-sm text-muted-foreground">
                 Already have an account?{" "}
                 <Link href="/login" className="text-primary hover:underline font-medium">
